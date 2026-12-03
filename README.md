@@ -80,8 +80,8 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1060000 | `Scp106` | scp-106 abilities |
 | 1090000 | `AbilityKeys` (`Reinforcements` is an alias) | shared ability keys; see [Shared ability keys](#shared-ability-keys) |
 | 1091000 | `ReinforcementsMedic` | reinforcements-system Medic |
-| 1092000 | `SerpentsHand` | reinforcements-system Serpent's Hand |
-| 1100000 | `GocNuke` | goc-nuke (reserved, unused) |
+| 1092000 | `SerpentsHand` | retired (Serpent's Hand proximity voice moved to `AbilityKeys` local 12); never reuse |
+| 1100000 | `GocNuke` | retired (GOC proximity voice moved to `AbilityKeys` local 12); never reuse |
 | 1110000 | `SpinBot` | SpinBot observer controls |
 | 1120000 | `InvincibleWarMark` | InvincibleWarMark ability |
 | 1130000 | `ScpslBotWarmup` | SCPSLBot warmup controls (bot lane) |
@@ -95,18 +95,19 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1200000 | `SpatialSurveyMarkers` | SpatialSurveyMarkers survey mode |
 | 1210000 | `ScpProximityVoice` | SCP proximity voice hold modifier |
 | 1220000 | `KillEffects` | KillEffects sponsor effect picker |
+| 1230000 | none (literal) | TankController driving keys; shown only to RA staff or while a tank exists |
 | 1230000 | `EmoteSystem` | EmoteSystem emote wheel, standing face and wheel slots |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
 | 24000 | `GlobalMusic` | shared plugin music (24001 mute, 24002 volume) |
-| 25000 | `MvpSystem` | MvpSystem music toggle at local 1 |
+| 25000 | `MvpSystem` | retired (MVP music follows the shared plugin-music mute); never reuse |
 | 26000 | `EffectDisplay` | reserved; the plugin still uses 2030/2031 |
 | 27000 | `NewPlayerGuide` | single opt-out toggle defined by SB_WelcomeMessage, read by reinforcements-system |
 | 28000 | `ProjectMer` | tool-gun schematic selector |
 | 29000 | `AdditionalNameTags` | prefix toggle, custom name text and mode |
 | 30000 | `PlayerBadge` | badge picker at local 1 |
 | 31000 | `SecretLabNAudioDemo` | SecretLabNAudio.Demo grab-slider keybind at local 1 |
-| 530000 | `CustomizableUi` | CustomizableUIMeow HUD toggles; keeps its historical ids as locals 210+ |
+| 530000 | `CustomizableUi` | CustomizableUIMeow HUD preset dropdown at local 230; locals 210-221 are retired toggles |
 
 A retired block stays reserved and is never claimed again: the client keeps a player's saved keys
 under the old ids, so a reused id would inherit them.
