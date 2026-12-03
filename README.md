@@ -137,7 +137,10 @@ localised by the consumer.
 ## Entry types
 
 - **`Header(name)` / `Header(local, name)`** — a group header. It renders as a reduced-padding
-  sub-header beneath the category header the registry synthesises.
+  sub-header beneath the category header the registry synthesises. Leave it out of a block with
+  one to three self-explanatory entries: the category header already groups them, and a heading
+  per row makes the menu read as a list of headings. A sub-header earns its place over a set of
+  entries that belong together, such as the ability keys or the tank controls.
 - **`AddTextArea(local, content, foldout, collapsedText)`** — read-only text directly under the
   header, above the keybinds. `SSTextArea` has `UserResponseMode.None`, so it costs no client
   response and cannot be forged back at the server.
