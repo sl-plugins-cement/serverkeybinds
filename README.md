@@ -80,8 +80,8 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1060000 | `Scp106` | scp-106 abilities |
 | 1090000 | `AbilityKeys` (`Reinforcements` is an alias) | shared ability keys; see [Shared ability keys](#shared-ability-keys) |
 | 1091000 | `ReinforcementsMedic` | reinforcements-system Medic |
-| 1092000 | `SerpentsHand` | reinforcements-system Serpent's Hand |
-| 1100000 | `GocNuke` | goc-nuke (reserved, unused) |
+| 1092000 | `SerpentsHand` | retired (Serpent's Hand proximity voice moved to `AbilityKeys` local 12); never reuse |
+| 1100000 | `GocNuke` | retired (GOC proximity voice moved to `AbilityKeys` local 12); never reuse |
 | 1110000 | `SpinBot` | SpinBot observer controls |
 | 1120000 | `InvincibleWarMark` | InvincibleWarMark ability |
 | 1130000 | `ScpslBotWarmup` | SCPSLBot warmup controls (bot lane) |
@@ -95,19 +95,20 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1200000 | `SpatialSurveyMarkers` | SpatialSurveyMarkers survey mode |
 | 1210000 | `ScpProximityVoice` | SCP proximity voice hold modifier |
 | 1220000 | `KillEffects` | KillEffects sponsor effect picker |
+| 1230000 | none (literal) | TankController driving keys; shown only to RA staff or while a tank exists |
 | 1230000 | `EmoteSystem` | EmoteSystem emote wheel, standing face and wheel slots |
 | 1240000 | `GlobalMusicTower` | Global Music Player admin tower panel (staff only) |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
 | 24000 | `GlobalMusic` | shared plugin music (24001 mute, 24002 volume) |
-| 25000 | `MvpSystem` | MvpSystem music toggle at local 1 |
+| 25000 | `MvpSystem` | retired (MVP music follows the shared plugin-music mute); never reuse |
 | 26000 | `EffectDisplay` | reserved; the plugin still uses 2030/2031 |
 | 27000 | `NewPlayerGuide` | single opt-out toggle defined by SB_WelcomeMessage, read by reinforcements-system |
 | 28000 | `ProjectMer` | tool-gun schematic selector |
 | 29000 | `AdditionalNameTags` | prefix toggle, custom name text and mode |
 | 30000 | `PlayerBadge` | badge picker at local 1 |
 | 31000 | `SecretLabNAudioDemo` | SecretLabNAudio.Demo grab-slider keybind at local 1 |
-| 530000 | `CustomizableUi` | CustomizableUIMeow HUD toggles; keeps its historical ids as locals 210+ |
+| 530000 | `CustomizableUi` | CustomizableUIMeow HUD preset dropdown at local 230; locals 210-221 are retired toggles |
 
 A retired block stays reserved and is never claimed again: the client keeps a player's saved keys
 under the old ids, so a reused id would inherit them.
@@ -137,7 +138,10 @@ localised by the consumer.
 ## Entry types
 
 - **`Header(name)` / `Header(local, name)`** — a group header. It renders as a reduced-padding
-  sub-header beneath the category header the registry synthesises.
+  sub-header beneath the category header the registry synthesises. Leave it out of a block with
+  one to three self-explanatory entries: the category header already groups them, and a heading
+  per row makes the menu read as a list of headings. A sub-header earns its place over a set of
+  entries that belong together, such as the ability keys or the tank controls.
 - **`AddTextArea(local, content, foldout, collapsedText)`** — read-only text directly under the
   header, above the keybinds. `SSTextArea` has `UserResponseMode.None`, so it costs no client
   response and cannot be forged back at the server.
@@ -251,7 +255,7 @@ visible block emits no header for that player. `InCategory` rejects a value that
 | 10 | `Display` | HUD, nametag and other presentation toggles |
 | 20 | `Announcements` | opt-in/opt-out switches for notices, music and guidance |
 | 30 | `Tools` | staff/observer/authoring controls, usually with `VisibleTo` |
-| 100 | `Other` | the fallback for a block that never called `InCategory` |
+| 100 | `Other` | standalone preferences such as plugin music and the new-player guide; also the fallback for a block that never called `InCategory` |
 
 `Order(int)` sorts within a category, lower first, default 0. Use a negative value to pin the
 settings players reach for most to the top; the shared ability keys pin themselves at `-1000`.
@@ -356,7 +360,7 @@ players' saved values, because the client stores them by id.
 
 ## Shared plugin music
 
-Players use **Announcements → Plugin music** to control music from ReinforcementsSystem,
+Players use **Other → Plugin music** to control music from ReinforcementsSystem,
 ScriptedWarhead (Omega) and Global Music Player together: a two-button **On / Muted** toggle at
 id **24001** (`PluginMusicPreferences.SettingId`) and a **Plugin music volume** slider (0-100 %) at
 id **24002** (`PluginMusicPreferences.VolumeSettingId`). Both change delivery during playback
@@ -421,7 +425,7 @@ packet recipient filtering) and
 
 **条目类型。** `Header`（分组标题，作为分类标题下的子标题显示）；`AddTextArea`（只读说明，显示在标题下、按键上，客户端不回传）；`Add`（按键：上升沿/下降沿回调；默认键只是 `SuggestedKey` 建议，玩家必须自行采纳，请用说明文本告知；按 UserId 锁存，角色变化、重建与回合重启会先派发释放再清除锁存）；`AddDropdown`（回传经校验的索引）；`AddTwoButtons`（原生开关，选中 B 时回调 `true`；另有按玩家决定初始位置的重载，客户端在获取时也会回报值，请与 `DefaultTwoButtonsFor` 返回的已发送默认值比较；PlayerPrefs 键包含类型码，把下拉改为双按钮会重置玩家已保存的选择）；`AddSlider`（回传裁剪后的值）；`AddButton`（每次点击或完成长按触发一次，无存储值，获取时不触发）；`AddPlaintext`（文本框，获取时同样回报已保存文本或空串）；`AddNative`（兜底：工厂函数收到绝对 ID 与个性化发送的接收者，必须用该 ID 构造条目，回调收到原始响应，注册表只做可见性过滤，不做锁存）。
 
-**分类与顺序。** 区块按（分类、`Order`、基址）排序；每个分类只生成一个 `SSGroupHeader`，ID 为 `RegistryHeaders + (int)category`，对某玩家全部不可见的分类不发送标题。分类：`Gameplay`(0)、`Display`(10)、`Announcements`(20)、`Tools`(30)、`Other`(100，未调用 `InCategory` 的默认归属)。`Order` 负值可置顶（共享能力按键为 `-1000`）。分类与顺序仅影响展示，不改变任何 ID。注册表条目排在外部条目之前，外部条目保持其相对顺序。分类标题语言由 `KeybindRegistry.Language` 决定（空或 `cn` 为中文，`en` 为英文），全局唯一，后写者生效。
+**分类与顺序。** 区块按（分类、`Order`、基址）排序；每个分类只生成一个 `SSGroupHeader`，ID 为 `RegistryHeaders + (int)category`，对某玩家全部不可见的分类不发送标题。分类：`Gameplay`(0)、`Display`(10)、`Announcements`(20)、`Tools`(30)、`Other`(100，插件音乐、新手指引等独立偏好，也是未调用 `InCategory` 的默认归属)。`Order` 负值可置顶（共享能力按键为 `-1000`）。分类与顺序仅影响展示，不改变任何 ID。注册表条目排在外部条目之前，外部条目保持其相对顺序。分类标题语言由 `KeybindRegistry.Language` 决定（空或 `cn` 为中文，`en` 为英文），全局唯一，后写者生效。
 
 **可见性。** `VisibleTo` 限制整个区块：不可见玩家收不到条目，其回传被丢弃；按键进入锁存前先检查可见性；已接受的按下即使随后因角色变化不可见仍会收到释放。可见性只是展示，回调仍须检查物品、角色、冷却与权限。
 
@@ -429,4 +433,4 @@ packet recipient filtering) and
 
 **诊断。** `KeybindRegistry.Debug` 控制发送与重试日志（原因：`join`、`join-ready-retry`、`join-ack-retry`、`refresh`、`rebuild`、`reconcile`）；`PressTrace` 控制按键路由跟踪。RA 命令 **`keybinds`**（别名 `skb`，需 `ServerConsoleCommands`）：`status <ID|名称>`、`resend <ID|名称>`、`trace on|off`。
 
-**共享插件音乐。** 玩家在 **公告与提示 → 插件音乐** 中统一控制增援系统、Omega 核弹与全服音乐播放器的音乐：**开启 / 静音** 开关（ID 24001）与 **插件音乐音量** 滑块（0–100%，ID 24002）。切换即时生效，不重启曲目，不影响演出、字幕与倒计时；增援空间音效与原生音频不受影响；Omega 的 MP3 为混合音轨，静音会同时屏蔽其中语音，独立字幕与原生备用广播保留。本库拥有该偏好，GMP 只是使用者。使用者启用时 `PluginMusicPreferences.Acquire()`，将 `CanReceiveMusic` 与原有听众条件取交集，停用时先停止销毁音频再释放租约。音量需在服务端应用：Opus 编码前按 `VolumeOf(player)` 缩放音频帧，按相同百分比分组各编码一次并在同一控制器 ID 上分别发送（参考 GMP 的 `PerListenerTransmitter`）；仍用原生单流发送器的使用者全音量播放，静音仍通过 `CanReceiveMusic` 生效。`VolumePercentOf`/`VolumeOf` 可在音频线程调用；`SetMuted`/`SetVolumePercent` 保存控制台选择，`VolumePercentChanged` 在游戏线程触发。偏好按 UserId 镜像到 `LabAPI/configs/<port>/ServerKeybinds/plugin_music_muted.txt` 与 `plugin_music_volume.txt`（100 不保存），音频路径不读文件。原生客户端拥有的开关无法由服务器改变位置：菜单可能仍显示旧选择，重复回传不会撤销控制台修改，而新的菜单选择或重连时客户端保存的选择优先。GMP 的 `gmpmute`/`gmpunmute` 设置同一偏好，`gmpmute status` 查看实际状态。该谓词仅用于音乐，新插件必须主动接入。
+**共享插件音乐。** 玩家在 **其他 → 插件音乐** 中统一控制增援系统、Omega 核弹与全服音乐播放器的音乐：**开启 / 静音** 开关（ID 24001）与 **插件音乐音量** 滑块（0–100%，ID 24002）。切换即时生效，不重启曲目，不影响演出、字幕与倒计时；增援空间音效与原生音频不受影响；Omega 的 MP3 为混合音轨，静音会同时屏蔽其中语音，独立字幕与原生备用广播保留。本库拥有该偏好，GMP 只是使用者。使用者启用时 `PluginMusicPreferences.Acquire()`，将 `CanReceiveMusic` 与原有听众条件取交集，停用时先停止销毁音频再释放租约。音量需在服务端应用：Opus 编码前按 `VolumeOf(player)` 缩放音频帧，按相同百分比分组各编码一次并在同一控制器 ID 上分别发送（参考 GMP 的 `PerListenerTransmitter`）；仍用原生单流发送器的使用者全音量播放，静音仍通过 `CanReceiveMusic` 生效。`VolumePercentOf`/`VolumeOf` 可在音频线程调用；`SetMuted`/`SetVolumePercent` 保存控制台选择，`VolumePercentChanged` 在游戏线程触发。偏好按 UserId 镜像到 `LabAPI/configs/<port>/ServerKeybinds/plugin_music_muted.txt` 与 `plugin_music_volume.txt`（100 不保存），音频路径不读文件。原生客户端拥有的开关无法由服务器改变位置：菜单可能仍显示旧选择，重复回传不会撤销控制台修改，而新的菜单选择或重连时客户端保存的选择优先。GMP 的 `gmpmute`/`gmpunmute` 设置同一偏好，`gmpmute status` 查看实际状态。该谓词仅用于音乐，新插件必须主动接入。

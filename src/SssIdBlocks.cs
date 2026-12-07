@@ -32,7 +32,10 @@ public enum SettingsCategory
     /// <summary>Staff, observer and authoring controls. Usually paired with a <c>VisibleTo</c> filter.</summary>
     Tools = 30,
 
-    /// <summary>Uncategorised. Renders last; the fallback for a block that never called <c>InCategory</c>.</summary>
+    /// <summary>
+    /// Renders last under 其他. The fallback for a block that never called <c>InCategory</c>, and the home for
+    /// standalone preferences that fit no other section, such as plugin music and the new-player guide.
+    /// </summary>
     Other = 100,
 }
 
