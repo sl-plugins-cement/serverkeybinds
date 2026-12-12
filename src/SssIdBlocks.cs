@@ -115,6 +115,9 @@ public static class SssIdBlocks
     /// <summary>KillEffects sponsor effect picker.</summary>
     public const int KillEffects = 1220000;
 
+    /// <summary>PlayerUI's HUD size (15.0).</summary>
+    public const int PlayerUi = 1230000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>

@@ -10,6 +10,7 @@ frozen at 6 as a diagnostic since 6.1.0.
   tab: player console commands `.binds` and `.kb <name> [tap|toggle]`, a one-time join notice for
   clients that never report a settings version, and the `console_bind_fallback` config key (default
   on). No public API change. See README "Console-bind fallback".
+- Reserve block 1230000 (`SssIdBlocks.PlayerUi`) for PlayerUI's HUD size setting.
 
 ## 6.5.1 - 2026-10-05
 
