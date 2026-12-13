@@ -10,9 +10,13 @@ frozen at 6 as a diagnostic since 6.1.0.
   Console lookup now checks a single active entry and the help listing avoids duplicate suggestions.
 
 - Temporary console-bind fallback for the 15.0 beta client, which has no Server-Specific Settings
-  tab: player console commands `.binds` and `.kb <name> [tap|toggle]`, a one-time join notice for
-  clients that never report a settings version, and the `console_bind_fallback` config key (default
-  on). No public API change. See README "Console-bind fallback".
+  tab: player console commands `.binds` and `.kb <name> [tap|toggle]`, a reminder for clients that
+  never report a settings version, and the `console_bind_fallback` config key (default on). No
+  public API change. See README "Console-bind fallback".
+- `.binds` prints each `cmdbind` command alone on its own line, under its label, so it can be typed
+  or pasted as shown. A label on the command's line became part of the bound command.
+- The `.binds` reminder repeats every round until the player's first accepted `.kb`, instead of
+  showing once per server session.
 - Reserve block 1230000 (`SssIdBlocks.PlayerUi`) for PlayerUI's HUD size setting.
 
 ## 6.5.1 - 2026-10-05
