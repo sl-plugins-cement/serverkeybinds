@@ -7,7 +7,7 @@ using HsmAdapter;
 namespace ServerKeybinds;
 
 /// <summary>
-/// TEMPORARY (15.0 beta): the one-time "use .binds" notice, on HsmAdapter's shared bottom region.
+/// TEMPORARY (15.0 beta): the "use .binds" reminder, on HsmAdapter's shared bottom region.
 ///
 /// ServerKeybinds is a library every consumer builds, and most never pass HsmAdapter, so the reference is
 /// optional: the csproj defines <c>SKB_HSM</c> only when <c>HsmAdapterProject</c> resolves, and without it
@@ -32,7 +32,7 @@ internal static class ConsoleBindHint
         {
             new TextRow(24, new TextSpan("技能按键需要在控制台绑定", "#FFCB6B", bold: true)),
             new TextRow(22, new TextSpan("按 ~ 打开控制台，输入 ", "#EAF6FF"), new TextSpan(".binds", "#FFCB6B", bold: true)),
-            new TextRow(22, new TextSpan("照着列出的 cmdbind 命令逐行输入即可", "#EAF6FF")),
+            new TextRow(22, new TextSpan("把列出的 cmdbind 命令逐条输入或粘贴即可", "#EAF6FF")),
         }, height: 100, priority: 50, duration: DurationSeconds);
         return result is NoticeResult.Visible or NoticeResult.Queued;
 #else

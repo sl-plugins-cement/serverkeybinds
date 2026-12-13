@@ -361,9 +361,11 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
 `console_bind_fallback` key and this section once it does.
 
 - **`.binds`** lists the keybinds the player would see in the tab right now (active, visible blocks, in
-  menu order) under their block headers, each with the exact native line using its suggested key, for
-  example `cmdbind Z .kb 1    技能 1`. When two visible entries suggest one key, the second
-  uses a free suggestion. Native defaults remain unchanged. Consumers use
+  menu order) under their block headers. Each entry is two lines: its label, then the exact native
+  line using its suggested key, for example `技能 1：` followed by `cmdbind Z .kb 1`. The command
+  stands alone on its line because `cmdbind` stores everything after the key as the command, so the
+  line can be typed or pasted as shown, one line at a time. When two visible entries suggest one key,
+  the second uses a free suggestion. Native defaults remain unchanged. Consumers use
   `KeybindRegistry.TryGetConsoleCommand(player, settingId, out command)` for visible command text
   and `KeybindRegistry.UsesConsoleControls(player)` for console-specific instructions.
   `KeyCode.None` suggestions print `<按键>`.
@@ -378,12 +380,13 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
   next one releases, and a toggled press is released after 30 s at the latest. Every other key taps:
   press, then release 0.15 s later. `tap`/`toggle` overrides the choice. The registry's own releases
   (role change, death, rebuild) still apply.
-- **Join notice.** A player whose client has not reported a settings version (0) 20 s after joining
-  (checked after 12 s of play and, for living players, 16 s in their current role),
-  and who has at least one visible keybind, gets one console line and, once per server session, a
-  bottom-region HsmAdapter notice pointing at `.binds`; the server log records it. The notice needs
-  HsmAdapter at build time (`-p:HsmAdapterProject=`; without it only the console line is sent) and at
-  runtime.
+- **Reminder.** A player whose client has not reported a settings version (0) and who has at least
+  one visible keybind gets one console line and a bottom-region HsmAdapter notice pointing at
+  `.binds`; the server log records it. It is sent 20 s after joining and again after every round
+  start (checked after 12 s of play and, for living players, 16 s in their current role), at most
+  once per round. The player's first accepted `.kb` ends it until the server restarts. The notice
+  needs HsmAdapter at build time (`-p:HsmAdapterProject=`; without it only the console line is sent)
+  and at runtime.
 - **Switch.** `console_bind_fallback: false` in `LabAPI/configs/<port>/ServerKeybinds/config.yml`
   turns it off (default on). `keybinds foreign` keeps the key when it rewrites that file.
 

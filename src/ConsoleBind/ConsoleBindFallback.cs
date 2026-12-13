@@ -37,7 +37,12 @@ internal static class ConsoleBindFallback
 
     // Per (UserId, setting id): the token of the press whose scheduled release is still owed.
     private static readonly Dictionary<(string UserId, int SettingId), int> PendingRelease = new();
-    private static readonly HashSet<string> HintedUsers = new(StringComparer.Ordinal);
+    // Players who sent a valid .kb this server session. They have found the console route, so the
+    // reminder stops for them; everyone else is reminded once every round.
+    private static readonly HashSet<string> BoundUsers = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> RemindedThisRound = new(StringComparer.Ordinal);
+    // At most one deferred reminder check per player, however many joins and round starts queue one.
+    private static readonly HashSet<string> PendingChecks = new(StringComparer.Ordinal);
     private static bool _enabled;
     private static bool _commandsRegistered;
     private static int _token;
@@ -57,6 +62,7 @@ internal static class ConsoleBindFallback
 
         _generation++;
         PlayerEvents.Joined += OnJoined;
+        ServerEvents.RoundStarted += OnRoundStarted;
         if (!_commandsRegistered)
         {
             // Registered once for the process, like the RA command; the commands answer "off" when disabled.
@@ -86,7 +92,11 @@ internal static class ConsoleBindFallback
         _enabled = false;
         _generation++;
         PlayerEvents.Joined -= OnJoined;
+        ServerEvents.RoundStarted -= OnRoundStarted;
         PendingRelease.Clear();
+        BoundUsers.Clear();
+        RemindedThisRound.Clear();
+        PendingChecks.Clear();
         ConsoleBindHint.Dispose();
     }
 
@@ -197,7 +207,8 @@ internal static class ConsoleBindFallback
 
         var text = new StringBuilder();
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
-        text.AppendLine("逐行输入下面的命令（按键可以换成你想要的任意键），之后按该键即可。绑定会一直保存在本机。");
+        text.AppendLine("把下面每条 cmdbind 命令原样输入或粘贴，一次一条，之后按该键即可。");
+        text.AppendLine("按键可以换成你想要的任意键。绑定会一直保存在本机。");
         // A cmdbind replaces any earlier command on the same key. Reserve all visible defaults first.
         var defaults = new HashSet<KeyCode>();
         foreach (var entry in keybinds) defaults.Add(entry.Binding.DefaultKey);
@@ -226,7 +237,10 @@ internal static class ConsoleBindFallback
             }
             string keyName = key == KeyCode.None ? "<按键>" : key.ToString();
             string mode = IsHoldKey(keybind.Binding) ? "（按一次按住，再按一次松开）" : string.Empty;
-            text.AppendLine($"cmdbind {keyName} .kb {ShortName(keybind.SettingId)}    {keybind.Binding.Label}{mode}");
+            // The command stands alone on its line. cmdbind stores everything after the key, so a
+            // label on the same line would become part of the bound command and break it.
+            text.AppendLine($"{keybind.Binding.Label}{mode}：");
+            text.AppendLine($"cmdbind {keyName} .kb {ShortName(keybind.SettingId)}");
         }
 
         text.AppendLine();
@@ -246,28 +260,49 @@ internal static class ConsoleBindFallback
         return block.Headers.Count > 0 ? block.Headers[0].Name : block.Owner;
     }
 
-    private static void OnJoined(PlayerJoinedEventArgs ev)
+    private static void OnJoined(PlayerJoinedEventArgs ev) => ScheduleReminder(ev.Player);
+
+    private static void OnRoundStarted()
     {
-        Player? player = ev.Player;
+        RemindedThisRound.Clear();
+        foreach (Player player in Player.ReadyList)
+        {
+            ScheduleReminder(player);
+        }
+    }
+
+    private static void ScheduleReminder(Player? player)
+    {
         if (player == null || player.IsHost || player.IsDummy || string.IsNullOrWhiteSpace(player.UserId))
         {
             return;
         }
 
         string userId = player.UserId;
+        if (BoundUsers.Contains(userId) || !PendingChecks.Add(userId))
+        {
+            return;
+        }
+
         int generation = _generation;
         Timing.CallDelayed(HintDelaySeconds, () => CheckSettingsTab(userId, generation));
     }
 
     /// <summary>
     /// A client with the tab reports its settings version right after the join send; version 0 this long
-    /// after joining means it never will, so point the player at <c>.binds</c> once per server session,
-    /// after the round has started.
+    /// after joining means it never will, so point the player at <c>.binds</c> after the round has
+    /// started. The reminder returns once every round until the player sends a valid <c>.kb</c>.
     /// </summary>
     private static void CheckSettingsTab(string userId, int generation)
     {
-        if (generation != _generation || HintedUsers.Contains(userId))
+        if (generation != _generation)
         {
+            return;
+        }
+
+        if (BoundUsers.Contains(userId) || RemindedThisRound.Contains(userId))
+        {
+            PendingChecks.Remove(userId);
             return;
         }
 
@@ -282,6 +317,7 @@ internal static class ConsoleBindFallback
             return;
         }
 
+        PendingChecks.Remove(userId);
         if (player?.ReferenceHub == null || !player.IsReady ||
             !KeybindRegistry.UsesConsoleControls(player) ||
             KeybindRegistry.ConsoleKeybindsFor(player).Count == 0)
@@ -289,9 +325,10 @@ internal static class ConsoleBindFallback
             return;
         }
 
-        HintedUsers.Add(userId);
+        RemindedThisRound.Add(userId);
         player.SendConsoleMessage(
-            "本服的技能按键需要绑定后才能使用。你的客户端没有「服务器专属设置」页，请输入 .binds 查看控制台绑定命令。",
+            "本服的技能按键需要绑定后才能使用。你的客户端没有「服务器专属设置」页：输入 .binds，" +
+            "把列出的 cmdbind 命令逐条输入或粘贴即可。用绑定的键按一次技能后，这条提示不再出现。",
             "yellow");
 
         string shown;
@@ -305,8 +342,8 @@ internal static class ConsoleBindFallback
             shown = $"hint unavailable ({exception.GetType().Name})";
         }
 
-        Logger.Info($"[ServerKeybinds] {player.Nickname} ({player.PlayerId}) never reported a settings tab " +
-            $"(version 0 after {HintDelaySeconds:0} s); pointed them at .binds: {shown}.");
+        Logger.Info($"[ServerKeybinds] {player.Nickname} ({player.PlayerId}) has no settings tab " +
+            $"(version 0) and has not used .kb yet; pointed them at .binds: {shown}.");
     }
 
     private static bool TryGetPlayer(ICommandSender sender, out Player player, out string response)
@@ -354,6 +391,12 @@ internal static class ConsoleBindFallback
             {
                 response = $"没有名为 {arguments.At(0)} 的按键，或你当前的角色用不到它。输入 .binds 查看列表。";
                 return false;
+            }
+
+            // A valid .kb shows the player has found the console route: the round reminder stops.
+            if (!string.IsNullOrWhiteSpace(player.UserId))
+            {
+                BoundUsers.Add(player.UserId);
             }
 
             bool toggle = IsHoldKey(keybind.Binding);
