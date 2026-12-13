@@ -277,7 +277,7 @@ authorisation: callbacks must still check the item, role, cooldown or permission
 The native settings pack is a replace, not an add, so the registry suppresses the native join send
 (`SendOnJoinFilter`) and sends each player a personalised collection with wire version 4:
 
-- **Join:** 0.75 s after the client is ready; readiness is retried up to three times at 1.5 s.
+- **Join** starts 0.75 s after LabAPI reports the player joined. If the connection or player is still pending, two more attempts follow at 1.5 s intervals.
 - **Acknowledgement:** a native status report for version 4, or any registry-owned setting
   response, acknowledges a send; an unacknowledged join or refresh send is repeated up to three
   times. The native status version is the version the player accepted in the menu, not a transport
