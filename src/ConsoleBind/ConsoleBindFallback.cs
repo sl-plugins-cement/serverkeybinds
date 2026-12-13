@@ -33,6 +33,7 @@ internal static class ConsoleBindFallback
     private const float HintDelaySeconds = 20f;
     private const float LobbyRetrySeconds = 5f;
     private const double RoundSettleSeconds = 12d;
+    private const float RoleIntroSeconds = 16f;
 
     // Per (UserId, setting id): the token of the press whose scheduled release is still owed.
     private static readonly Dictionary<(string UserId, int SettingId), int> PendingRelease = new();
@@ -271,10 +272,12 @@ internal static class ConsoleBindFallback
         }
 
         Player? player = Player.Get(userId);
-        if (player?.ReferenceHub != null && (!Round.IsRoundStarted || Round.Duration.TotalSeconds < RoundSettleSeconds))
+        if (player?.ReferenceHub != null &&
+            (!Round.IsRoundStarted || Round.Duration.TotalSeconds < RoundSettleSeconds ||
+             (player.IsAlive && player.RoleBase.ActiveTime < RoleIntroSeconds)))
         {
-            // The lobby's own controls and the native role intro both sit where the notice goes; ask once the
-            // round is under way and the intro has faded.
+            // Late spawns can still be reading the native role screen after the round settles.
+            // Defer only the notice. Key registration and .kb already work during the intro.
             Timing.CallDelayed(LobbyRetrySeconds, () => CheckSettingsTab(userId, generation));
             return;
         }
