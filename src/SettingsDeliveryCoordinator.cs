@@ -173,18 +173,24 @@ internal sealed class SettingsDeliveryCoordinator
         ScheduleJoinAttempt(hub, attempt: 1, JoinDelaySeconds);
     }
 
-    private void ScheduleJoinAttempt(ReferenceHub? hub, int attempt, float delaySeconds)
+    private void ScheduleJoinAttempt(ReferenceHub hub, int attempt, float delaySeconds)
     {
         int generation = _generation;
+        uint netId = hub.netId;
         Timing.CallDelayed(delaySeconds, () =>
         {
-            if (!_running || generation != _generation)
+            if (!_running || generation != _generation || !_scheduledJoins.Contains(netId))
+                return;
+
+            // A local host or cinematic actor can enter ReadyClient without a settings receiver.
+            // A real client may still be waiting for its LabAPI wrapper or network connection.
+            Player? player = hub == null ? null : Player.Get(hub);
+            if (hub == null || player is { IsHost: true } or { IsDummy: true } or { IsNpc: true })
             {
+                _scheduledJoins.Remove(netId);
                 return;
             }
-
-            Player? player = hub == null ? null : Player.Get(hub);
-            if (hub == null || hub.connectionToClient == null || !CanSend(player))
+            if (hub.connectionToClient == null || !CanSend(player))
             {
                 RetryJoinReadiness(hub, attempt, player == null ? "no ready Player wrapper" : "no client connection");
                 return;
@@ -361,7 +367,8 @@ internal sealed class SettingsDeliveryCoordinator
     }
 
     private static bool CanSend(Player? player) =>
-        player != null && !player.IsDestroyed && player.IsPlayer && player.IsReady &&
+        player != null && !player.IsDestroyed && !player.IsHost && !player.IsDummy && !player.IsNpc &&
+        player.IsPlayer && player.IsReady &&
         player.ReferenceHub != null && player.ReferenceHub.connectionToClient != null;
 
     private static string UserIdOf(ReferenceHub hub) => hub?.authManager?.UserId ?? string.Empty;
