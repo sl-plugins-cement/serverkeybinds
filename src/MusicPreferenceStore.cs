@@ -4,12 +4,14 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace ServerKeybinds;
 
 /// <summary>
 /// Port-local durable music preferences: an opt-out set and a per-player volume percent. Reads never
-/// touch the disk; every write replaces the whole file atomically and only updates memory on success.
+/// touch the disk and never take a lock (immutable snapshots swapped on write); every write replaces
+/// the whole file atomically and only publishes the new snapshot on success.
 /// </summary>
 internal sealed class MusicPreferenceStore
 {
@@ -18,15 +20,15 @@ internal sealed class MusicPreferenceStore
     private readonly string _mutedPath;
     private readonly string _volumePath;
     private readonly object _gate = new();
-    private readonly HashSet<string> _muted;
-    private readonly Dictionary<string, int> _volumes;
+    private HashSet<string> _muted;
+    private Dictionary<string, int> _volumes;
 
     public MusicPreferenceStore(string mutedPath, string volumePath)
     {
         _mutedPath = mutedPath;
         _volumePath = volumePath;
         _muted = new HashSet<string>(ReadLines(mutedPath).Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
-        _volumes = new Dictionary<string, int>(StringComparer.Ordinal);
+        var volumes = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (string line in ReadLines(volumePath))
         {
             int tab = line.LastIndexOf('\t');
@@ -34,19 +36,24 @@ internal sealed class MusicPreferenceStore
             string userId = line.Substring(0, tab);
             if (int.TryParse(line.Substring(tab + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int percent)
                 && percent >= 0 && percent <= 100 && percent != DefaultVolumePercent)
-                _volumes[userId] = percent;
+                volumes[userId] = percent;
         }
+        _volumes = volumes;
     }
 
     public bool IsMuted(string userId)
     {
-        lock (_gate) return !string.IsNullOrWhiteSpace(userId) && _muted.Contains(userId);
+        if (string.IsNullOrWhiteSpace(userId)) return false;
+        HashSet<string> snapshot = Volatile.Read(ref _muted);
+        return snapshot.Count > 0 && snapshot.Contains(userId);
     }
 
     /// <summary>0-100; <see cref="DefaultVolumePercent"/> when never chosen.</summary>
     public int VolumePercent(string userId)
     {
-        lock (_gate) return !string.IsNullOrWhiteSpace(userId) && _volumes.TryGetValue(userId, out int percent) ? percent : DefaultVolumePercent;
+        if (string.IsNullOrWhiteSpace(userId)) return DefaultVolumePercent;
+        Dictionary<string, int> snapshot = Volatile.Read(ref _volumes);
+        return snapshot.Count > 0 && snapshot.TryGetValue(userId, out int percent) ? percent : DefaultVolumePercent;
     }
 
     public void SetMuted(string userId, bool muted)
@@ -58,8 +65,7 @@ internal sealed class MusicPreferenceStore
             var next = new HashSet<string>(_muted, StringComparer.Ordinal);
             if (muted) next.Add(userId); else next.Remove(userId);
             WriteAtomic(_mutedPath, next.OrderBy(x => x, StringComparer.Ordinal));
-            _muted.Clear();
-            _muted.UnionWith(next);
+            Volatile.Write(ref _muted, next);
         }
     }
 
@@ -75,8 +81,7 @@ internal sealed class MusicPreferenceStore
             if (percent == DefaultVolumePercent) next.Remove(userId); else next[userId] = percent;
             WriteAtomic(_volumePath, next.OrderBy(x => x.Key, StringComparer.Ordinal)
                 .Select(x => x.Key + "\t" + x.Value.ToString(CultureInfo.InvariantCulture)));
-            _volumes.Clear();
-            foreach (var pair in next) _volumes[pair.Key] = pair.Value;
+            Volatile.Write(ref _volumes, next);
         }
     }
 

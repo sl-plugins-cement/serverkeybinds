@@ -50,7 +50,9 @@ public static class AbilityKeys
     private const string GuiRefreshReason = "ability-keys-gui";
 
     private static readonly KeyCode[] SlotSuggestions = { KeyCode.Z, KeyCode.X, KeyCode.T };
+    private static readonly AbilityKey[] AllAbilityKeys = (AbilityKey[])Enum.GetValues(typeof(AbilityKey));
     private static readonly List<Lease> Leases = new();
+    private static Lease[] _leasesSnapshot = Array.Empty<Lease>();
     private static readonly Dictionary<(int PlayerId, AbilityKey Key), Lease> Owners = new();
     private static readonly HashSet<int> ModifierHeld = new();
     private static KeybindBlock? _block;
@@ -85,11 +87,17 @@ public static class AbilityKeys
         var lease = new Lease(owner, onDown, onUp, collected, priority, _sequence++, keysWorkInGui);
         Leases.Add(lease);
         Leases.Sort(static (a, b) => a.Priority != b.Priority ? b.Priority.CompareTo(a.Priority) : a.Sequence.CompareTo(b.Sequence));
+        _leasesSnapshot = Leases.ToArray();
 
         if (_block == null)
         {
             try { BuildBlock(); }
-            catch { Leases.Remove(lease); throw; }
+            catch
+            {
+                Leases.Remove(lease);
+                _leasesSnapshot = Leases.Count == 0 ? Array.Empty<Lease>() : Leases.ToArray();
+                throw;
+            }
             PlayerEvents.Left += OnLeft;
             PlayerEvents.Dying += OnDying;
             PlayerEvents.ChangedRole += OnChangedRole;
@@ -221,8 +229,10 @@ public static class AbilityKeys
         if (player == null) return;
         Owners.Remove((player.PlayerId, key));
         bool modifier = ModifierHeld.Contains(player.PlayerId);
-        foreach (Lease lease in Leases.ToArray())
+        Lease[] snapshot = _leasesSnapshot;
+        for (int i = 0; i < snapshot.Length; i++)
         {
+            Lease lease = snapshot[i];
             bool handled;
             try
             {
@@ -237,12 +247,18 @@ public static class AbilityKeys
             if (handled)
             {
                 Owners[(player.PlayerId, key)] = lease;
-                Logger.Debug($"[ServerKeybinds] Trace: ability key {key} (player {player.PlayerId}) handled by '{lease.Owner}'.", KeybindRegistry.PressTrace);
+                if (KeybindRegistry.PressTrace)
+                {
+                    Logger.Debug($"[ServerKeybinds] Trace: ability key {key} (player {player.PlayerId}) handled by '{lease.Owner}'.", true);
+                }
                 return;
             }
         }
 
-        Logger.Debug($"[ServerKeybinds] Trace: ability key {key} (player {player.PlayerId}) not handled.", KeybindRegistry.PressTrace);
+        if (KeybindRegistry.PressTrace)
+        {
+            Logger.Debug($"[ServerKeybinds] Trace: ability key {key} (player {player.PlayerId}) not handled.", true);
+        }
     }
 
     private static void Up(Player player, AbilityKey key)
@@ -278,9 +294,9 @@ public static class AbilityKeys
     {
         if (player == null) return;
         ModifierHeld.Remove(player.PlayerId);
-        foreach (AbilityKey key in (AbilityKey[])Enum.GetValues(typeof(AbilityKey)))
+        for (int i = 0; i < AllAbilityKeys.Length; i++)
         {
-            Up(player, key);
+            Up(player, AllAbilityKeys[i]);
         }
     }
 
@@ -319,6 +335,7 @@ public static class AbilityKeys
     private static void Release(Lease lease)
     {
         if (!Leases.Remove(lease)) return;
+        _leasesSnapshot = Leases.Count == 0 ? Array.Empty<Lease>() : Leases.ToArray();
         SettleReleases(lease);
 
         if (Leases.Count == 0 || lease.Extras.Count > 0)

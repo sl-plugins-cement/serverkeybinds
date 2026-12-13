@@ -1178,10 +1178,13 @@ public static class KeybindRegistry
         Player? keyPlayer = Player.Get(hub);
         if (keyPlayer == null || !activeBinding.Block.IsVisibleTo(keyPlayer))
         {
-            Logger.Debug(
-                $"[ServerKeybinds] Trace: keybind for id {setting.SettingId} from player {hub.PlayerId} swallowed: " +
-                $"block '{activeBinding.Block.Owner}' not visible.",
-                PressTrace);
+            if (PressTrace)
+            {
+                Logger.Debug(
+                    $"[ServerKeybinds] Trace: keybind for id {setting.SettingId} from player {hub.PlayerId} swallowed: " +
+                    $"block '{activeBinding.Block.Owner}' not visible.",
+                    PressTrace);
+            }
             return;
         }
 
@@ -1208,7 +1211,7 @@ public static class KeybindRegistry
                 {
                     Logger.Debug($"[ServerKeybinds] Trace: release for id {setting.SettingId} (player {hub.PlayerId}).", PressTrace);
                 }
-                Invoke(activeBinding, hub, released: true);
+                InvokePlayer(activeBinding, keyPlayer, hub.PlayerId, released: true);
             }
             else
             {
@@ -1234,7 +1237,7 @@ public static class KeybindRegistry
         {
             Logger.Debug($"[ServerKeybinds] Trace: press latched for id {setting.SettingId} (player {hub.PlayerId}).", PressTrace);
         }
-        Invoke(activeBinding, hub, released: false);
+        InvokePlayer(activeBinding, keyPlayer, hub.PlayerId, released: false);
     }
 
     private static void Invoke(ActiveBinding active, ReferenceHub hub, bool released, bool requireVisibility = true)
@@ -1250,10 +1253,15 @@ public static class KeybindRegistry
             return;
         }
 
+        InvokePlayer(active, player, hub.PlayerId, released);
+    }
+
+    private static void InvokePlayer(ActiveBinding active, Player player, int playerId, bool released)
+    {
         KeybindBlock.Binding binding = active.Binding;
         if (PressTrace)
         {
-            Logger.Debug($"[ServerKeybinds] Trace: routing {(released ? "release" : "press")} to owner='{active.Block.Owner}' binding='{binding.Label}' (player {hub.PlayerId}).", PressTrace);
+            Logger.Debug($"[ServerKeybinds] Trace: routing {(released ? "release" : "press")} to owner='{active.Block.Owner}' binding='{binding.Label}' (player {playerId}).", PressTrace);
         }
         Action<Player>? handler = released ? binding.OnReleased : binding.OnPressed;
         if (handler == null)
