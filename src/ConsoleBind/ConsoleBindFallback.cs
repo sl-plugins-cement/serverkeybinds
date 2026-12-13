@@ -9,7 +9,6 @@ using LabApi.Loader;
 using MEC;
 using RemoteAdmin;
 using UnityEngine;
-using UserSettings.ServerSpecific;
 using Logger = LabApi.Features.Console.Logger;
 
 namespace ServerKeybinds;
@@ -44,6 +43,7 @@ internal static class ConsoleBindFallback
     private static int _generation;
 
     internal static bool Enabled => _enabled;
+    internal static bool Available => _enabled && _commandsRegistered;
 
     internal static void Start()
     {
@@ -59,8 +59,12 @@ internal static class ConsoleBindFallback
         if (!_commandsRegistered)
         {
             // Registered once for the process, like the RA command; the commands answer "off" when disabled.
-            bool kb = CommandLoader.TryRegisterCommand(new KbCommand(), QueryProcessor.DotCommandHandler, "ServerKeybinds");
-            bool binds = CommandLoader.TryRegisterCommand(new BindsCommand(), QueryProcessor.DotCommandHandler, "ServerKeybinds");
+            bool kb = QueryProcessor.DotCommandHandler.TryGetCommand("kb", out var existingKb)
+                ? existingKb is KbCommand
+                : CommandLoader.TryRegisterCommand(new KbCommand(), QueryProcessor.DotCommandHandler, "ServerKeybinds");
+            bool binds = QueryProcessor.DotCommandHandler.TryGetCommand("binds", out var existingBinds)
+                ? existingBinds is BindsCommand
+                : CommandLoader.TryRegisterCommand(new BindsCommand(), QueryProcessor.DotCommandHandler, "ServerKeybinds");
             _commandsRegistered = kb && binds;
             if (!_commandsRegistered)
             {
@@ -95,30 +99,31 @@ internal static class ConsoleBindFallback
         binding.Hint.StartsWith("按住", StringComparison.Ordinal);
 
     /// <summary>The name <c>.kb</c> accepts: a short one for the shared ability keys, else the setting id.</summary>
-    internal static string ShortName(KeybindRegistry.ConsoleKeybind keybind)
+    internal static string ShortName(int settingId)
     {
-        if (keybind.SettingId == AbilityKeys.PrimaryUseId) return "p";
-        if (keybind.SettingId == AbilityKeys.SecondaryUseId) return "s";
-        if (keybind.SettingId == AbilityKeys.ModifierId) return "m";
-        int slot = keybind.SettingId - AbilityKeys.FirstSlotId;
+        if (settingId == AbilityKeys.PrimaryUseId) return "p";
+        if (settingId == AbilityKeys.SecondaryUseId) return "s";
+        if (settingId == AbilityKeys.ModifierId) return "m";
+        int slot = settingId - AbilityKeys.FirstSlotId;
         if (slot >= 0 && slot < AbilityKeys.SlotCount) return (slot + 1).ToString();
-        return keybind.SettingId.ToString();
+        return settingId.ToString();
     }
 
     internal static bool TryResolve(Player player, string name, out KeybindRegistry.ConsoleKeybind keybind)
     {
-        foreach (KeybindRegistry.ConsoleKeybind candidate in KeybindRegistry.ConsoleKeybindsFor(player))
+        // Console presses can arrive on every mouse click. Only the help listing needs to sort all blocks.
+        int id;
+        if (string.Equals(name, "p", StringComparison.OrdinalIgnoreCase)) id = AbilityKeys.PrimaryUseId;
+        else if (string.Equals(name, "s", StringComparison.OrdinalIgnoreCase)) id = AbilityKeys.SecondaryUseId;
+        else if (string.Equals(name, "m", StringComparison.OrdinalIgnoreCase)) id = AbilityKeys.ModifierId;
+        else if (!int.TryParse(name, out id))
         {
-            if (string.Equals(ShortName(candidate), name, StringComparison.OrdinalIgnoreCase) ||
-                candidate.SettingId.ToString() == name)
-            {
-                keybind = candidate;
-                return true;
-            }
+            keybind = default;
+            return false;
         }
+        else if (id >= 1 && id <= AbilityKeys.SlotCount) id = AbilityKeys.FirstSlotId + id - 1;
 
-        keybind = default;
-        return false;
+        return KeybindRegistry.TryConsoleKeybind(player, id, out keybind);
     }
 
     /// <summary>One console press. Returns the short readout for the player's console.</summary>
@@ -192,6 +197,10 @@ internal static class ConsoleBindFallback
         var text = new StringBuilder();
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
         text.AppendLine("逐行输入下面的命令（按键可以换成你想要的任意键），之后按该键即可。绑定会一直保存在本机。");
+        // A cmdbind replaces any earlier command on the same key. Reserve all visible defaults first.
+        var defaults = new HashSet<KeyCode>();
+        foreach (var entry in keybinds) defaults.Add(entry.Binding.DefaultKey);
+        var suggested = new HashSet<KeyCode>();
         string? group = null;
         foreach (KeybindRegistry.ConsoleKeybind keybind in keybinds)
         {
@@ -203,15 +212,28 @@ internal static class ConsoleBindFallback
                 text.AppendLine($"【{blockName}】");
             }
 
-            string keyName = keybind.Binding.DefaultKey == KeyCode.None ? "<按键>" : keybind.Binding.DefaultKey.ToString();
+            KeyCode key = keybind.Binding.DefaultKey;
+            if (key != KeyCode.None && !suggested.Add(key))
+            {
+                key = KeyCode.None;
+                foreach (KeyCode spare in SpareKeys)
+                {
+                    if (defaults.Contains(spare) || !suggested.Add(spare)) continue;
+                    key = spare;
+                    break;
+                }
+            }
+            string keyName = key == KeyCode.None ? "<按键>" : key.ToString();
             string mode = IsHoldKey(keybind.Binding) ? "（按一次按住，再按一次松开）" : string.Empty;
-            text.AppendLine($"cmdbind {keyName} .kb {ShortName(keybind)}    {keybind.Binding.Label}{mode}");
+            text.AppendLine($"cmdbind {keyName} .kb {ShortName(keybind.SettingId)}    {keybind.Binding.Label}{mode}");
         }
 
         text.AppendLine();
         text.Append("也可以直接输入 .kb <名称> 按一次；.kb <名称> toggle 按住/松开切换，.kb <名称> tap 点按。");
         return text.ToString();
     }
+
+    private static readonly KeyCode[] SpareKeys = { KeyCode.N, KeyCode.J, KeyCode.K, KeyCode.L };
 
     private static string BlockName(KeybindBlock block)
     {
@@ -258,7 +280,7 @@ internal static class ConsoleBindFallback
         }
 
         if (player?.ReferenceHub == null || !player.IsReady ||
-            ServerSpecificSettingsSync.GetUserVersion(player.ReferenceHub) != 0 ||
+            !KeybindRegistry.UsesConsoleControls(player) ||
             KeybindRegistry.ConsoleKeybindsFor(player).Count == 0)
         {
             return;

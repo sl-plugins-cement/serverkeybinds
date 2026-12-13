@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using LabApi.Features.Wrappers;
+using UserSettings.ServerSpecific;
 
 namespace ServerKeybinds;
 
@@ -8,6 +9,36 @@ namespace ServerKeybinds;
 // 15.0 client ships its Server-Specific Settings tab.
 public static partial class KeybindRegistry
 {
+    /// <summary>Whether this client currently relies on the registered console fallback.</summary>
+    public static bool UsesConsoleControls(Player player) =>
+        ConsoleBindFallback.Available && player?.ReferenceHub != null &&
+        ServerSpecificSettingsSync.GetUserVersion(player.ReferenceHub) == 0;
+
+    /// <summary>The command for an active, visible binding on a client without a settings tab.</summary>
+    public static bool TryGetConsoleCommand(Player player, int settingId, out string command)
+    {
+        if (UsesConsoleControls(player) && TryConsoleKeybind(player, settingId, out _))
+        {
+            command = ".kb " + ConsoleBindFallback.ShortName(settingId);
+            return true;
+        }
+
+        command = string.Empty;
+        return false;
+    }
+
+    internal static bool TryConsoleKeybind(Player player, int settingId, out ConsoleKeybind keybind)
+    {
+        if (ActiveBindings.TryGetValue(settingId, out ActiveBinding active) && active.Block.IsVisibleTo(player))
+        {
+            keybind = new ConsoleKeybind(settingId, active.Block, active.Binding);
+            return true;
+        }
+
+        keybind = default;
+        return false;
+    }
+
     /// <summary>One active keybind as the console-bind fallback sees it.</summary>
     internal readonly struct ConsoleKeybind
     {

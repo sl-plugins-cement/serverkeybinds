@@ -361,7 +361,11 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
 
 - **`.binds`** lists the keybinds the player would see in the tab right now (active, visible blocks, in
   menu order) under their block headers, each with the exact native line using its suggested key, for
-  example `cmdbind Z .kb 1    技能 1`. `KeyCode.None` suggestions print `<按键>`.
+  example `cmdbind Z .kb 1    技能 1`. When two visible entries suggest one key, the second
+  uses a free suggestion. Native defaults remain unchanged. Consumers use
+  `KeybindRegistry.TryGetConsoleCommand(player, settingId, out command)` for visible command text
+  and `KeybindRegistry.UsesConsoleControls(player)` for console-specific instructions.
+  `KeyCode.None` suggestions print `<按键>`.
 - **`.kb <name> [tap|toggle]`** is one key press. Names: `p`, `s`, `1`-`3` and `m` for the shared
   ability keys (主要使用, 次要使用, 技能 1-3, 技能修饰键), the absolute setting id for every other key.
   The press goes through the registry's normal latch and dispatch, so consumers receive it exactly like
