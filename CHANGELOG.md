@@ -6,6 +6,9 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.6.0 exposes console control availability and visible binding commands to HUD consumers.
+  Console lookup now checks a single active entry and the help listing avoids duplicate suggestions.
+
 - Temporary console-bind fallback for the 15.0 beta client, which has no Server-Specific Settings
   tab: player console commands `.binds` and `.kb <name> [tap|toggle]`, a one-time join notice for
   clients that never report a settings version, and the `console_bind_fallback` config key (default

@@ -95,6 +95,7 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1210000 | `ScpProximityVoice` | SCP proximity voice hold modifier |
 | 1220000 | `KillEffects` | KillEffects sponsor effect picker |
 | 1230000 | `PlayerUi` | PlayerUI HUD size (15.0) |
+| 1240000 | `GlobalMusicTower` | Global Music Player staff controls (1240001–1240009) |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
 | 24000 | `GlobalMusic` | shared plugin music (24001 mute, 24002 volume) |
@@ -276,7 +277,7 @@ authorisation: callbacks must still check the item, role, cooldown or permission
 The native settings pack is a replace, not an add, so the registry suppresses the native join send
 (`SendOnJoinFilter`) and sends each player a personalised collection with wire version 4:
 
-- **Join:** 0.75 s after the client is ready; readiness is retried up to three times at 1.5 s.
+- **Join** starts 0.75 s after LabAPI reports the player joined. If the connection or player is still pending, two more attempts follow at 1.5 s intervals.
 - **Acknowledgement:** a native status report for version 4, or any registry-owned setting
   response, acknowledges a send; an unacknowledged join or refresh send is repeated up to three
   times. The native status version is the version the player accepted in the menu, not a transport
@@ -361,7 +362,11 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
 
 - **`.binds`** lists the keybinds the player would see in the tab right now (active, visible blocks, in
   menu order) under their block headers, each with the exact native line using its suggested key, for
-  example `cmdbind Z .kb 1    技能 1`. `KeyCode.None` suggestions print `<按键>`.
+  example `cmdbind Z .kb 1    技能 1`. When two visible entries suggest one key, the second
+  uses a free suggestion. Native defaults remain unchanged. Consumers use
+  `KeybindRegistry.TryGetConsoleCommand(player, settingId, out command)` for visible command text
+  and `KeybindRegistry.UsesConsoleControls(player)` for console-specific instructions.
+  `KeyCode.None` suggestions print `<按键>`.
 - **`.kb <name> [tap|toggle]`** is one key press. Names: `p`, `s`, `1`-`3` and `m` for the shared
   ability keys (主要使用, 次要使用, 技能 1-3, 技能修饰键), the absolute setting id for every other key.
   The press goes through the registry's normal latch and dispatch, so consumers receive it exactly like

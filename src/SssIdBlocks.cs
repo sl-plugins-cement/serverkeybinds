@@ -118,6 +118,9 @@ public static class SssIdBlocks
     /// <summary>PlayerUI's HUD size (15.0).</summary>
     public const int PlayerUi = 1230000;
 
+    /// <summary>Global Music Player admin tower panel (Tools → 管理塔派对).</summary>
+    public const int GlobalMusicTower = 1240000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>

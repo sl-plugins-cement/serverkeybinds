@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CentralAuth;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using MEC;
 using UserSettings.ServerSpecific;
@@ -61,7 +62,7 @@ internal sealed class SettingsDeliveryCoordinator
 
         _running = true;
         _generation++;
-        PlayerAuthenticationManager.OnInstanceModeChanged += OnInstanceModeChanged;
+        PlayerEvents.Joined += OnJoined;
         ServerSpecificSettingsSync.ServerOnStatusReceived += OnStatusReceived;
         ReferenceHub.OnPlayerRemoved += OnPlayerRemoved;
         _reconcile = Timing.RunCoroutine(ReconcileLoop());
@@ -76,7 +77,7 @@ internal sealed class SettingsDeliveryCoordinator
 
         _running = false;
         _generation++;
-        PlayerAuthenticationManager.OnInstanceModeChanged -= OnInstanceModeChanged;
+        PlayerEvents.Joined -= OnJoined;
         ServerSpecificSettingsSync.ServerOnStatusReceived -= OnStatusReceived;
         ReferenceHub.OnPlayerRemoved -= OnPlayerRemoved;
         if (_reconcile.IsRunning)
@@ -163,9 +164,12 @@ internal sealed class SettingsDeliveryCoordinator
         }
     }
 
-    private void OnInstanceModeChanged(ReferenceHub hub, ClientInstanceMode mode)
+    // ReadyClient can precede nickname synchronisation by the entire map load.
+    // Start the retry budget when LabAPI signals that the player actually joined.
+    private void OnJoined(PlayerJoinedEventArgs ev)
     {
-        if (mode != ClientInstanceMode.ReadyClient || hub == null || !_scheduledJoins.Add(hub.netId))
+        ReferenceHub hub = ev.Player.ReferenceHub;
+        if (hub == null || hub.isLocalPlayer || ev.Player.IsDummy || !_scheduledJoins.Add(hub.netId))
         {
             return;
         }
@@ -173,20 +177,28 @@ internal sealed class SettingsDeliveryCoordinator
         ScheduleJoinAttempt(hub, attempt: 1, JoinDelaySeconds);
     }
 
-    private void ScheduleJoinAttempt(ReferenceHub? hub, int attempt, float delaySeconds)
+    private void ScheduleJoinAttempt(ReferenceHub hub, int attempt, float delaySeconds)
     {
         int generation = _generation;
+        uint netId = hub.netId;
         Timing.CallDelayed(delaySeconds, () =>
         {
-            if (!_running || generation != _generation)
-            {
+            if (!_running || generation != _generation || !_scheduledJoins.Contains(netId))
                 return;
-            }
 
             Player? player = hub == null ? null : Player.Get(hub);
-            if (hub == null || hub.connectionToClient == null || !CanSend(player))
+            // IsNpc dereferences the connection. A player may leave while this callback waits.
+            if (hub == null || player is { IsDestroyed: true } or { IsHost: true } or { IsDummy: true } ||
+                (hub.connectionToClient != null && player is { IsNpc: true }))
             {
-                RetryJoinReadiness(hub, attempt, player == null ? "no ready Player wrapper" : "no client connection");
+                _scheduledJoins.Remove(netId);
+                return;
+            }
+            if (!CanSend(player))
+            {
+                string why = player == null ? "no Player wrapper" :
+                    hub.connectionToClient == null ? "no client connection" : "player not ready";
+                RetryJoinReadiness(hub, attempt, why);
                 return;
             }
 
@@ -361,8 +373,9 @@ internal sealed class SettingsDeliveryCoordinator
     }
 
     private static bool CanSend(Player? player) =>
-        player != null && !player.IsDestroyed && player.IsPlayer && player.IsReady &&
-        player.ReferenceHub != null && player.ReferenceHub.connectionToClient != null;
+        player != null && !player.IsDestroyed && player.ReferenceHub != null &&
+        player.ReferenceHub.connectionToClient != null && !player.IsHost && !player.IsDummy &&
+        player.IsPlayer && player.IsReady;
 
     private static string UserIdOf(ReferenceHub hub) => hub?.authManager?.UserId ?? string.Empty;
 
