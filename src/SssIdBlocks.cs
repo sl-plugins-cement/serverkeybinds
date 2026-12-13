@@ -67,6 +67,9 @@ public static class SssIdBlocks
     /// <summary>reinforcements-system Serpent's Hand abilities (Mouse0/Mouse1). Its own block so Serpent abilities work even when SRA/Medic are disabled (a 1000-aligned base can be Enable()d by only one KeybindBlock).</summary>
     public const int SerpentsHand = 1092000;
 
+    /// <summary>Nu-7 flight controls (10..14). Keep retired header and mouse IDs 0..2 unused.</summary>
+    public const int Nu7Drone = 1094000;
+
     /// <summary>goc-nuke: reserved for future ability keybinds (none today).</summary>
     public const int GocNuke = 1100000;
 
