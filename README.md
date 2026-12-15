@@ -364,8 +364,10 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
   menu order) under their block headers. Each entry is two lines: its label, then the exact native
   line using its suggested key, for example `技能 1：` followed by `cmdbind Z .kb 1`. The command
   stands alone on its line because `cmdbind` stores everything after the key as the command, so the
-  line can be typed or pasted as shown, one line at a time. When two visible entries suggest one key,
-  the second uses a free suggestion. Native defaults remain unchanged. Consumers use
+  line can be typed or pasted as shown, one line at a time. The client's `cmdbind` accepts only a letter,
+  a digit or F1-F12, so an entry whose default is any other key (主要使用 `Mouse0`, 次要使用 `Mouse1`,
+  技能修饰键 `LeftControl`), whose default is one of the client's item hotkeys (X, G, 1), or the second
+  of two entries with one default, gets a free letter (J, K, L, H, U, Y). Native defaults remain unchanged. Consumers use
   `KeybindRegistry.TryGetConsoleCommand(player, settingId, out command)` for visible command text
   and `KeybindRegistry.UsesConsoleControls(player)` for console-specific instructions.
   `KeyCode.None` suggestions print `<按键>`.
@@ -390,8 +392,7 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
 - **Switch.** `console_bind_fallback: false` in `LabAPI/configs/<port>/ServerKeybinds/config.yml`
   turns it off (default on). `keybinds foreign` keeps the key when it rewrites that file.
 
-The native console has its own limits: a bound key fires while typing in the console or chat, and a
-mouse button bound this way (主要使用 suggests `Mouse0`) sends a command on every click.
+The native console has its own limit: a bound key fires while typing in the console or chat.
 
 ## Shared plugin music
 
