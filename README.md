@@ -366,8 +366,8 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
   stands alone on its line because `cmdbind` stores everything after the key as the command, so the
   line can be typed or pasted as shown, one line at a time. The client's `cmdbind` accepts only a letter,
   a digit or F1-F12, so an entry whose default is any other key (主要使用 `Mouse0`, 次要使用 `Mouse1`,
-  技能修饰键 `LeftControl`), or the second of two entries with one default, gets a free letter
-  (J, K, L, H, U, Y). Native defaults remain unchanged. Consumers use
+  技能修饰键 `LeftControl`), whose default is one of the client's item hotkeys (X, G, 1), or the second
+  of two entries with one default, gets a free letter (J, K, L, H, U, Y). Native defaults remain unchanged. Consumers use
   `KeybindRegistry.TryGetConsoleCommand(player, settingId, out command)` for visible command text
   and `KeybindRegistry.UsesConsoleControls(player)` for console-specific instructions.
   `KeyCode.None` suggestions print `<按键>`.

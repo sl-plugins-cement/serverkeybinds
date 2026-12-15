@@ -208,7 +208,7 @@ internal static class ConsoleBindFallback
         var text = new StringBuilder();
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
         text.AppendLine("把下面每条 cmdbind 命令原样输入或粘贴，一次一条，之后按该键即可。");
-        text.AppendLine("按键可以换成任意字母、数字或 F1-F12（鼠标键、Ctrl、Shift 等绑不上）。绑定会一直保存在本机。");
+        text.AppendLine("按键可以换成任意字母、数字或 F1-F12（鼠标键、Ctrl、Shift 等绑不上；X、G、1 会同时切换手中物品）。绑定会一直保存在本机。");
         // A cmdbind replaces any earlier command on the same key. Reserve all visible defaults first.
         var defaults = new HashSet<KeyCode>();
         foreach (var entry in keybinds) defaults.Add(entry.Binding.DefaultKey);
@@ -225,7 +225,7 @@ internal static class ConsoleBindFallback
             }
 
             KeyCode key = keybind.Binding.DefaultKey;
-            if (key != KeyCode.None && (!ConsoleBindable(key) || !suggested.Add(key)))
+            if (key != KeyCode.None && (!ConsoleBindable(key) || ClientItemHotkeys.Contains(key) || !suggested.Add(key)))
             {
                 key = KeyCode.None;
                 foreach (KeyCode spare in SpareKeys)
@@ -250,6 +250,10 @@ internal static class ConsoleBindFallback
 
     // Letters with no native default (N is the player list, O and P are system keys).
     private static readonly KeyCode[] SpareKeys = { KeyCode.J, KeyCode.K, KeyCode.L, KeyCode.H, KeyCode.U, KeyCode.Y };
+
+    // Item hotkeys the 15.0 client claims by default: X draws the best medical item, G a grenade and 1 the
+    // primary firearm. A cmdbind on one still runs, but every press also switches the held item.
+    private static readonly HashSet<KeyCode> ClientItemHotkeys = new() { KeyCode.X, KeyCode.G, KeyCode.Alpha1 };
 
     // The 15.0 public-beta client's cmdbind accepts only a letter, a digit or F1-F12 and answers anything
     // else, including every mouse button and modifier, with "Invalid key code".
