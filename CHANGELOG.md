@@ -6,6 +6,9 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.6.1: `.binds` suggests a free letter for keys the beta client's `cmdbind` rejects (mouse buttons,
+  modifiers), so 主要使用, 次要使用 and 技能修饰键 lines bind as pasted.
+
 - 6.6.0 exposes console control availability and visible binding commands to HUD consumers.
   Console lookup now checks a single active entry and the help listing avoids duplicate suggestions.
 

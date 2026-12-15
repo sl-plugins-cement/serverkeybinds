@@ -208,7 +208,7 @@ internal static class ConsoleBindFallback
         var text = new StringBuilder();
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
         text.AppendLine("把下面每条 cmdbind 命令原样输入或粘贴，一次一条，之后按该键即可。");
-        text.AppendLine("按键可以换成你想要的任意键。绑定会一直保存在本机。");
+        text.AppendLine("按键可以换成任意字母、数字或 F1-F12（鼠标键、Ctrl、Shift 等绑不上）。绑定会一直保存在本机。");
         // A cmdbind replaces any earlier command on the same key. Reserve all visible defaults first.
         var defaults = new HashSet<KeyCode>();
         foreach (var entry in keybinds) defaults.Add(entry.Binding.DefaultKey);
@@ -225,7 +225,7 @@ internal static class ConsoleBindFallback
             }
 
             KeyCode key = keybind.Binding.DefaultKey;
-            if (key != KeyCode.None && !suggested.Add(key))
+            if (key != KeyCode.None && (!ConsoleBindable(key) || !suggested.Add(key)))
             {
                 key = KeyCode.None;
                 foreach (KeyCode spare in SpareKeys)
@@ -235,7 +235,7 @@ internal static class ConsoleBindFallback
                     break;
                 }
             }
-            string keyName = key == KeyCode.None ? "<按键>" : key.ToString();
+            string keyName = key == KeyCode.None ? "<按键>" : ConsoleKeyName(key);
             string mode = IsHoldKey(keybind.Binding) ? "（按一次按住，再按一次松开）" : string.Empty;
             // The command stands alone on its line. cmdbind stores everything after the key, so a
             // label on the same line would become part of the bound command and break it.
@@ -248,7 +248,16 @@ internal static class ConsoleBindFallback
         return text.ToString();
     }
 
-    private static readonly KeyCode[] SpareKeys = { KeyCode.N, KeyCode.J, KeyCode.K, KeyCode.L };
+    // Letters with no native default (N is the player list, O and P are system keys).
+    private static readonly KeyCode[] SpareKeys = { KeyCode.J, KeyCode.K, KeyCode.L, KeyCode.H, KeyCode.U, KeyCode.Y };
+
+    // The 15.0 public-beta client's cmdbind accepts only a letter, a digit or F1-F12 and answers anything
+    // else, including every mouse button and modifier, with "Invalid key code".
+    private static bool ConsoleBindable(KeyCode key) =>
+        key is >= KeyCode.A and <= KeyCode.Z or >= KeyCode.Alpha0 and <= KeyCode.Alpha9 or >= KeyCode.F1 and <= KeyCode.F12;
+
+    private static string ConsoleKeyName(KeyCode key) =>
+        key is >= KeyCode.Alpha0 and <= KeyCode.Alpha9 ? ((int)(key - KeyCode.Alpha0)).ToString() : key.ToString();
 
     private static string BlockName(KeybindBlock block)
     {
