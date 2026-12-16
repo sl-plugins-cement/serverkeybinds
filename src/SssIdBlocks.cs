@@ -121,6 +121,9 @@ public static class SssIdBlocks
     /// <summary>Global Music Player admin tower panel (Tools → 管理塔派对).</summary>
     public const int GlobalMusicTower = 1240000;
 
+    /// <summary>FpcPerf per-player switches for its client relief limits (gunshot sounds, bullet impacts).</summary>
+    public const int FpcPerf = 1250000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>
