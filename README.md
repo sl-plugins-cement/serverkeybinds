@@ -227,7 +227,7 @@ IDisposable lease = AbilityKeys.Acquire(
   owner. A throwing handler is logged and skipped.
 - **Extras.** `AbilityKeyExtras` (`Add`, `AddTwoButtons`, `AddTextArea`, `SettingId`) lets a consumer
   keep its own dedicated controls in the same group at ids it already ships. Locals 0, 1, 2, 4, 5, 6,
-  7 and 9 belong to the shared keys and are rejected, and two consumers cannot use the same local.
+  7, 9 and 12 belong to the shared keys and are rejected, and two consumers cannot use the same local.
 - **GUI.** `keysWorkInGui` marks players whose role must use the 技能 keys and the modifier while a
   native GUI is open; the SCP-079 camera interface counts as one. Those keys are sent to marked players
   with `preventInteractionOnGui: false` and to everyone else with `true`. While any lease has a

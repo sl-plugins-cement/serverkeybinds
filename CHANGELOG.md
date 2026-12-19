@@ -4,6 +4,12 @@ All notable changes to ServerKeybinds. Versions follow the csproj `<Version>`; d
 commit dates on `main`. `KeybindRegistry.ApiVersion` was bumped in lockstep through 6.0.0 and is
 frozen at 6 as a diagnostic since 6.1.0.
 
+## 6.6.0 - Unreleased
+
+- Share one ability strip across role and held-item providers. Fixed inputs keep their handlers.
+- Reserve ability local 12 for the spare equipment key, suggested Y. It appears while a held-item
+  provider is registered and handles an action when both of the first two slots are occupied.
+
 ## 6.5.1 - 2026-10-05
 
 - Pace coordinated refresh bursts to two candidates per wake-up; preserve the existing debounce,

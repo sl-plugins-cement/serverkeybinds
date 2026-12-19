@@ -37,7 +37,6 @@ public sealed class AbilityStripLayout
     private const string PrimaryIcon = MouseTop + "<space=-17>" + MouseButton + "<space=-9>" + MousePalm;
     private const string SecondaryIcon = MouseTop + "<space=-9>" + MouseButton + "<space=-17>" + MousePalm;
 
-
     private readonly List<(int Id, StripAction Action, StripAction Alternate)> _fixed = new();
     private readonly List<(int Id, StripAction Action)> _equipment = new();
     private int _occupied;
@@ -141,6 +140,7 @@ public sealed class AbilityStripLayout
     {
         if (id == AbilityKeys.PrimaryUseId) return "[主要使用]";
         if (id == AbilityKeys.SecondaryUseId) return "[次要使用]";
+        if (id == AbilityKeys.BlockSettingId(SpareLocal)) return "[装备备用键]";
         int slot = id - AbilityKeys.FirstSlotId;
         return (uint)slot < AbilityKeys.SlotCount ? $"[技能{slot + 1}]" : "[未绑定]";
     }

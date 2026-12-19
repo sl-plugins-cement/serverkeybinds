@@ -388,7 +388,7 @@ public static class AbilityKeys
 /// </summary>
 public sealed class AbilityKeyExtras
 {
-    private static readonly HashSet<int> ReservedLocals = new() { 0, 1, 2, 4, 5, 6, 7, 9 };
+    private static readonly HashSet<int> ReservedLocals = new() { 0, 1, 2, 4, 5, 6, 7, 9, 12 };
     private readonly string _owner;
     private readonly List<Action<KeybindBlock>> _entries = new();
     private readonly HashSet<int> _locals = new();
@@ -411,10 +411,34 @@ public sealed class AbilityKeyExtras
         return this;
     }
 
+    private bool _reservationFailed;
+
     internal void ApplyReservations(Player player, AbilityStripLayout layout)
     {
         foreach (var entry in _reservations)
-            if (entry.Applies(player)) layout.Reserve(entry.Slot);
+        {
+            try
+            {
+                if (entry.Applies(player)) layout.Reserve(entry.Slot);
+            }
+            catch (Exception ex)
+            {
+                // Unknown ownership must not let an item steal a role key.
+                layout.Reserve(entry.Slot);
+                if (_reservationFailed) continue;
+                _reservationFailed = true;
+                Logger.Warn($"[ServerKeybinds] Shortcut reservation for '{_owner}' failed: {ex.GetBaseException().Message}");
+            }
+        }
+    }
+
+    // Only the shared strip can claim its reserved local. Keep it out of the menu
+    // until the first held-item provider acquires the lease.
+    internal void AddEquipmentKey(Action<Player> onPressed)
+    {
+        _locals.Add(AbilityStripLayout.SpareLocal);
+        _entries.Add(block => block.Add(AbilityStripLayout.SpareLocal, "装备备用键", KeyCode.Y,
+            "技能 1 和 2 都占用时，用这个键发动手中装备的技能。", onPressed));
     }
 
     public AbilityKeyExtras AddTextArea(int local, string content)

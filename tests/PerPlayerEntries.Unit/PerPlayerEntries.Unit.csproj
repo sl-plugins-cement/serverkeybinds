@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/AbilityStripLayout.cs" Link="AbilityStripLayout.cs" />
     <Compile Include="../../src/SssRefreshCoordinator.cs" Link="SssRefreshCoordinator.cs" />
     <Compile Include="../../src/SssInterestIndex.cs" Link="SssInterestIndex.cs" />
     <Compile Include="../../src/SssViewFingerprint.cs" Link="SssViewFingerprint.cs" />

@@ -7,6 +7,7 @@ internal static class Program
     {
         (string Name, Action Test)[] tests =
         {
+            ("held_item_respects_owned_shortcuts", AbilityStripRouting.Check),
             // Refresh coordinator: debounce, coalesce, identical skip, rate limits, single recording point.
             ("debounce_coalesces_and_keeps_latest_snapshot", DebounceCoalescesAndKeepsLatestSnapshot),
             ("identical_fingerprint_is_suppressed", IdenticalFingerprintIsSuppressed),

@@ -44,6 +44,11 @@ public sealed class AbilityStrip : IDisposable
 
     private sealed class View
     {
+        private readonly int _life;
+
+        internal View(Player player) => _life = player.LifeId;
+        internal bool IsCurrent(Player player) => !player.IsDestroyed && player.IsAlive && _life == player.LifeId;
+
         internal readonly HashSet<AbilityStrip> Members = new();
         internal IAbilityStripDisplay? Display;
         internal string Text = "";
@@ -63,6 +68,7 @@ public sealed class AbilityStrip : IDisposable
     private readonly Func<Player, HeldAbility?>? _item;
     private readonly Action<Player>? _activate;
     private bool _disposed;
+    private bool _reportedProviderFailure;
 
     /// <summary>Fixed role, passive, worn and native use controls. Reserve every routed shortcut
     /// even if its label moves to the item section. Existing input handlers keep their releases.</summary>
@@ -86,9 +92,8 @@ public sealed class AbilityStrip : IDisposable
         _activate = activate;
         if (item != null && _keys == null)
         {
-            _keys = AbilityKeys.Acquire("AbilityStrip", OnDown, priority: 1, extras: extras =>
-                extras.Add(AbilityStripLayout.SpareLocal, "装备备用键", KeyCode.Y,
-                    "技能 1 和 2 都占用时，用这个键发动手中装备的技能。", OnSpare));
+            _keys = AbilityKeys.Acquire("AbilityStrip", OnDown, priority: 1,
+                extras: extras => extras.AddEquipmentKey(OnSpare));
         }
         Sources.Add(this);
         if (Sources.Count == 1)
@@ -105,7 +110,11 @@ public sealed class AbilityStrip : IDisposable
     public void Track(Player player)
     {
         if (_disposed || player == null || player.IsDestroyed || !player.IsAlive) return;
-        if (!Views.TryGetValue(player, out View view)) Views.Add(player, view = new View());
+        if (!Views.TryGetValue(player, out View view) || !view.IsCurrent(player))
+        {
+            if (view != null) Remove(player);
+            Views.Add(player, view = new View(player));
+        }
         view.Members.Add(this);
         Render(player, view);
     }
@@ -152,8 +161,7 @@ public sealed class AbilityStrip : IDisposable
             players.AddRange(Views.Keys);
             foreach (Player player in players)
             {
-                if (player.IsDestroyed || !player.IsAlive) Remove(player);
-                else if (Views.TryGetValue(player, out View view)) Render(player, view);
+                if (Views.TryGetValue(player, out View view)) Render(player, view);
             }
         }
     }
@@ -163,42 +171,75 @@ public sealed class AbilityStrip : IDisposable
         if (Views.TryGetValue(player, out View view)) Render(player, view);
     }
 
+    private void ReportProviderFailure(Exception ex)
+    {
+        if (_reportedProviderFailure) return;
+        _reportedProviderFailure = true;
+        Logger.Warn($"[ServerKeybinds] Ability provider '{_owner}' failed: {ex.GetBaseException().Message}");
+    }
+
+    private bool DisplayReady()
+    {
+        try { return _display.IsReady; }
+        catch (Exception ex) { ReportProviderFailure(ex); return false; }
+    }
+
     private static void Render(Player player, View view)
     {
-        try
+        // A forced release of the modifier may precede the role-change event.
+        if (!view.IsCurrent(player))
         {
-            var layout = new AbilityStripLayout();
-            IAbilityStripDisplay? display = null;
-            AbilityStrip? held = null;
-            HeldAbility action = default;
-            foreach (AbilityStrip source in Sources)
+            Remove(player);
+            return;
+        }
+
+        var layout = new AbilityStripLayout();
+        IAbilityStripDisplay? display = null;
+        AbilityStrip? held = null;
+        HeldAbility action = default;
+        foreach (AbilityStrip source in Sources)
+        {
+            if (source._item == null || !view.Members.Contains(source)) continue;
+            try
             {
-                if (source._item == null || !view.Members.Contains(source) ||
-                    source._item(player) is not { } ability) continue;
+                if (source._item(player) is not { } ability) continue;
                 held = source;
                 action = ability;
-                if (source._display.IsReady) display = source._display;
+                if (source.DisplayReady()) display = source._display;
                 break;
             }
+            catch (Exception ex) { source.ReportProviderFailure(ex); }
+        }
 
-            // Non-faction players can also carry gifted items or be near contextual controls.
-            // Ask fixed providers for their live controls whenever an item needs a shortcut.
-            foreach (AbilityStrip source in Sources)
+        // Anyone can receive an inventory shortcut, even outside the faction roster.
+        foreach (AbilityStrip source in Sources)
+        {
+            if (source._describe == null) continue;
+            bool tracked = view.Members.Contains(source);
+            if (!tracked && held == null) continue;
+            try { source._describe(player, layout); }
+            catch (Exception ex)
             {
-                if (source._describe == null) continue;
-                bool tracked = view.Members.Contains(source);
-                if (!tracked && held == null) continue;
-                source._describe(player, layout);
-                if (tracked && source._display.IsReady) display = source._display;
+                // If a provider cannot describe its keys, leave both to the role.
+                layout.Reserve(0);
+                layout.Reserve(1);
+                source.ReportProviderFailure(ex);
+                continue;
             }
+            if (tracked && source.DisplayReady()) display = source._display;
+        }
 
-            if (held != null)
-            {
-                if (action.HasControl) AbilityKeys.ReserveShortcuts(player, layout);
-                layout.AddItem(action.Action, action.HasControl);
-            }
-            view.Layout = layout;
-            view.Item = held;
+        if (held != null)
+        {
+            if (action.HasControl) AbilityKeys.ReserveShortcuts(player, layout);
+            layout.AddItem(action.Action, action.HasControl);
+        }
+
+        // Input routing stays valid even if the display backend goes offline.
+        view.Layout = layout;
+        view.Item = held;
+        try
+        {
             if (!layout.HasContent || display == null)
             {
                 Hide(player, view);
@@ -209,16 +250,14 @@ public sealed class AbilityStrip : IDisposable
                 AbilityKeys.IsModifierHeld(player));
             if (!ReferenceEquals(view.Display, display)) Hide(player, view);
             if (!view.Failed && view.Text == line && !display.RequiresRefresh && Time.realtimeSinceStartup < view.RenewAt) return;
+            view.Display = display;
             display.Show(player, line);
             view.Failed = false;
-            view.Display = display;
             view.Text = line;
             view.RenewAt = Time.realtimeSinceStartup + RenewSeconds;
         }
         catch (Exception ex)
         {
-            view.Item = null;
-            view.Layout = null;
             Hide(player, view);
             if (view.Failed) return;
             view.Failed = true;
@@ -241,7 +280,6 @@ public sealed class AbilityStrip : IDisposable
         {
             // An inventory change or promotion can land between the last two refreshes.
             // Consume the old key without casting if the displayed assignment has changed.
-            if (!player.IsAlive) return true;
             Render(player, view);
             if (view.Item == source && view.Layout?.Matches(id) == true)
                 source._activate!(player);
@@ -265,12 +303,19 @@ public sealed class AbilityStrip : IDisposable
 
     private static void Remove(Player player)
     {
-        if (player != null && Views.TryGetValue(player, out View view) && Views.Remove(player)) Hide(player, view);
+        if (player == null || !Views.TryGetValue(player, out View view) || !Views.Remove(player)) return;
+        view.Item = null;
+        view.Layout = null;
+        Hide(player, view);
     }
 
     private static void OnDeath(PlayerDeathEventArgs ev) => Remove(ev.Player);
     private static void OnLeft(PlayerLeftEventArgs ev) => Remove(ev.Player);
-    private static void OnChangedRole(PlayerChangedRoleEventArgs ev) => Remove(ev.Player);
+    private static void OnChangedRole(PlayerChangedRoleEventArgs ev)
+    {
+        // Another subscriber may already have equipped an item for the new life.
+        if (Views.TryGetValue(ev.Player, out View view) && !view.IsCurrent(ev.Player)) Remove(ev.Player);
+    }
     private static void Reset()
     {
         foreach (Player player in new List<Player>(Views.Keys)) Remove(player);
