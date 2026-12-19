@@ -264,14 +264,19 @@ public static class AbilityKeys
         }
     }
 
+    internal static void ReserveShortcuts(Player player, AbilityStripLayout layout)
+    {
+        foreach (Lease lease in Leases) lease.Extras.ApplyReservations(player, layout);
+    }
+
     private static void OnModifierDown(Player player)
     {
-        if (player != null) ModifierHeld.Add(player.PlayerId);
+        if (player != null && ModifierHeld.Add(player.PlayerId)) AbilityStrip.ModifierChanged(player);
     }
 
     private static void OnModifierUp(Player player)
     {
-        if (player != null) ModifierHeld.Remove(player.PlayerId);
+        if (player != null && ModifierHeld.Remove(player.PlayerId)) AbilityStrip.ModifierChanged(player);
     }
 
     private static void Forget(Player? player)
@@ -387,6 +392,7 @@ public sealed class AbilityKeyExtras
     private readonly string _owner;
     private readonly List<Action<KeybindBlock>> _entries = new();
     private readonly HashSet<int> _locals = new();
+    private readonly List<(int Slot, Func<Player, bool> Applies)> _reservations = new();
 
     internal AbilityKeyExtras(string owner) => _owner = owner;
 
@@ -394,6 +400,22 @@ public sealed class AbilityKeyExtras
 
     /// <summary>The absolute setting id of <paramref name="local"/> in the shared block.</summary>
     public int SettingId(int local) => AbilityKeys.BlockSettingId(local);
+
+    /// <summary>Keep a contextual key out of item allocation while an existing handler owns it.
+    /// This adds no settings and the reservation ends with the consumer's lease.</summary>
+    public AbilityKeyExtras ReserveShortcut(AbilityKey key, Func<Player, bool> applies)
+    {
+        int slot = AbilityKeys.SlotIndex(key);
+        if ((uint)slot >= AbilityKeys.SlotCount) throw new ArgumentOutOfRangeException(nameof(key));
+        _reservations.Add((slot, applies ?? throw new ArgumentNullException(nameof(applies))));
+        return this;
+    }
+
+    internal void ApplyReservations(Player player, AbilityStripLayout layout)
+    {
+        foreach (var entry in _reservations)
+            if (entry.Applies(player)) layout.Reserve(entry.Slot);
+    }
 
     public AbilityKeyExtras AddTextArea(int local, string content)
     {

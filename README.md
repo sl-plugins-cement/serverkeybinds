@@ -200,6 +200,7 @@ local 9.
 | 1090002 | 次要使用 | `Mouse1` |
 | 1090004 / 1090005 / 1090006 | 技能 1 / 技能 2 / 技能 3 | `Z` / `X` / `T` |
 | 1090007 | 技能修饰键（按住） | `LeftControl` |
+| 1090012 | 装备备用键 (when a held item provider is loaded) | `Y` |
 
 Ids and control types in this block are fixed. The client saves a key as
 `SrvSp_<server>_<typeCode>_<settingId>`, so changing an id or a type discards players' saved
@@ -237,6 +238,25 @@ IDisposable lease = AbilityKeys.Acquire(
   `FirstSlotId` and `ModifierId`, and the constant `SlotCount` (3). Ids include `KeybindRegistry.IdOffset`.
 - **Trace.** With `keybinds trace on`, each press logs `ability key <key> (player <id>) handled by '<owner>'`
   or `not handled`.
+
+### Shared ability strip
+
+`ServerKeybinds` combines controls into one line and assigns one extra action to the held item.
+Each consumer supplies an `IAbilityStripDisplay` using its existing hint adapter. Only one adapter
+draws the line per player. Neither plugin needs a reference to the other.
+
+- Register fixed controls with `AbilityStrip.Register`. Describe role shortcuts and their alternates
+  with `Shortcut`, reserve hidden slots with `Reserve`, and use `Use` for existing primary and secondary
+  handlers. Fixed providers can be queried for any item holder. Return only their current controls.
+- For a conditional handler outside that line, use `extras.ReserveShortcut(key, applies)` in its
+  `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
+- Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or
+  `HeldAbility(action, hasControl: false)` for passive ranks. The first available slot wins, followed
+  by an unused modifier combination, then the shared spare at local 12. Leave local 12 free. Native
+  fire and aim remain available. A blocked cast or cooldown still consumes the assigned press.
+- Both registration methods return a lease. Call `Track(player)` on equip or role entry and on state
+  changes, `Forget(player)` on unequip, then `Dispose()` on disable. Modifier edges refresh immediately.
+  The strip polls tracked players twice per second and clears on death, role change, leave or restart.
 
 ## Categories and order
 
