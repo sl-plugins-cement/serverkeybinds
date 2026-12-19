@@ -63,6 +63,7 @@ public sealed class AbilityStrip : IDisposable
     private static CoroutineHandle _loop;
     private static IDisposable? _keys;
     private readonly string _owner;
+    private readonly int _priority;
     private readonly IAbilityStripDisplay _display;
     private readonly Action<Player, AbilityStripLayout>? _describe;
     private readonly Func<Player, HeldAbility?>? _item;
@@ -73,7 +74,13 @@ public sealed class AbilityStrip : IDisposable
     /// <summary>Fixed role, passive, worn and native use controls. Reserve every routed shortcut
     /// even if its label moves to the item section. Existing input handlers keep their releases.</summary>
     public static AbilityStrip Register(string owner, IAbilityStripDisplay display, Action<Player, AbilityStripLayout> describe)
-        => new(owner, display, describe ?? throw new ArgumentNullException(nameof(describe)), null, null);
+        => Register(owner, display, describe, 0);
+
+    /// <summary>Match the priority of this provider's AbilityKeys lease when roles can overlap.
+    /// The first provider to claim a slot wins, including its alternate action.</summary>
+    public static AbilityStrip Register(string owner, IAbilityStripDisplay display,
+        Action<Player, AbilityStripLayout> describe, int priority)
+        => new(owner, display, describe ?? throw new ArgumentNullException(nameof(describe)), null, null, priority);
 
     /// <summary>Contributes a contextual item. Return null unless the player actually holds it.
     /// The allocator owns the key even when activation fails. Fire and aim are never candidates.</summary>
@@ -83,9 +90,10 @@ public sealed class AbilityStrip : IDisposable
             activate ?? throw new ArgumentNullException(nameof(activate)));
 
     private AbilityStrip(string owner, IAbilityStripDisplay display, Action<Player, AbilityStripLayout>? describe,
-        Func<Player, HeldAbility?>? item, Action<Player>? activate)
+        Func<Player, HeldAbility?>? item, Action<Player>? activate, int priority = 0)
     {
         _owner = owner ?? throw new ArgumentNullException(nameof(owner));
+        _priority = priority;
         _display = display ?? throw new ArgumentNullException(nameof(display));
         _describe = describe;
         _item = item;
@@ -95,7 +103,10 @@ public sealed class AbilityStrip : IDisposable
             _keys = AbilityKeys.Acquire("AbilityStrip", OnDown, priority: 1,
                 extras: extras => extras.AddEquipmentKey(OnSpare));
         }
-        Sources.Add(this);
+        // Preserve registration order for ties, just like AbilityKeys.
+        int index = Sources.FindIndex(source => source._priority < priority);
+        if (index < 0) Sources.Add(this);
+        else Sources.Insert(index, this);
         if (Sources.Count == 1)
         {
             PlayerEvents.Death += OnDeath;
@@ -205,7 +216,6 @@ public sealed class AbilityStrip : IDisposable
                 if (source._item(player) is not { } ability) continue;
                 held = source;
                 action = ability;
-                if (source.DisplayReady()) display = source._display;
                 break;
             }
             catch (Exception ex) { source.ReportProviderFailure(ex); }
@@ -226,11 +236,12 @@ public sealed class AbilityStrip : IDisposable
                 source.ReportProviderFailure(ex);
                 continue;
             }
-            if (tracked && source.DisplayReady()) display = source._display;
+            if (tracked && display == null && source.DisplayReady()) display = source._display;
         }
 
         if (held != null)
         {
+            if (display == null && held.DisplayReady()) display = held._display;
             if (action.HasControl) AbilityKeys.ReserveShortcuts(player, layout);
             layout.AddItem(action.Action, action.HasControl);
         }

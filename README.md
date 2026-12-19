@@ -249,6 +249,9 @@ draws the line per player. Neither plugin needs a reference to the other.
 - Register fixed controls with `AbilityStrip.Register`. Describe role shortcuts and their alternates
   with `Shortcut`, reserve hidden slots with `Reserve`, and use `Use` for existing primary and secondary
   handlers. Fixed providers can be queried for any item holder. Return only their current controls.
+  When roles overlap, pass the same `priority` as their `AbilityKeys.Acquire` handlers. The first
+  claim on each slot wins both layers, in descending priority and then registration order.
+  Worn items, passives and primary/secondary actions remain independent.
 - For a conditional handler outside that line, use `extras.ReserveShortcut(key, applies)` in its
   `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
 - Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or

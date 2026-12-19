@@ -51,10 +51,13 @@ public sealed class AbilityStripLayout
         _occupied |= 1 << slot;
     }
 
-    /// <summary>A fixed role or inventory shortcut, numbered from zero. Reserve hidden alternate inputs too.</summary>
+    /// <summary>A fixed role or inventory shortcut, numbered from zero. A higher priority provider
+    /// may have claimed this slot already. Its action owns both layers of the key.</summary>
     public void Shortcut(int slot, StripAction action, StripAction alternate = default)
     {
-        Reserve(slot);
+        CheckSlot(slot);
+        if ((_occupied & (1 << slot)) != 0) return;
+        _occupied |= 1 << slot;
         if (!string.IsNullOrEmpty(alternate.Name)) _alternateLayer = true;
         _fixed.Add((AbilityKeys.FirstSlotId + slot, action, alternate));
     }

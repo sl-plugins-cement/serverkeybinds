@@ -99,16 +99,70 @@ internal static class AbilityStripRouting
         if (casts != 4) throw new Exception("Passive item claimed a key");
     }
 
+    internal static void CheckOverlap()
+    {
+        foreach (bool temporaryFirst in new[] { false, true })
+        {
+            var player = new Player();
+            var regular = new Display();
+            var temporary = new Display();
+            bool granted = false;
+            int casts = 0;
+            AbilityStrip RegisterGrant() => AbilityStrip.Register("grant", temporary, (_, layout) =>
+            {
+                if (!granted) return;
+                for (int i = 0; i < 3; i++) layout.Shortcut(i, new("lent"));
+            }, priority: 100);
+            AbilityStrip RegisterRole() => AbilityStrip.Register("role", regular, (_, layout) =>
+            {
+                layout.Shortcut(0, new("original"), new("alternate"));
+                layout.Worn(Base + 3, new("worn"));
+            });
+            using var first = temporaryFirst ? RegisterGrant() : RegisterRole();
+            using var last = temporaryFirst ? RegisterRole() : RegisterGrant();
+            var grant = temporaryFirst ? first : last;
+            var role = temporaryFirst ? last : first;
+            using var gun = AbilityStrip.RegisterHeldItem("item", new Display(),
+                _ => new HeldAbility(new("item")), _ => casts++);
+            role.Track(player);
+            gun.Track(player);
+            granted = true;
+            grant.Track(player);
+            // The old alternate is shadowed too. Each key is resolved exactly once.
+            if (regular.Visible || !temporary.Visible || !temporary.Keys.Order().SequenceEqual([3, 4, 5, 6, Equipment]))
+                throw new Exception("Overlapping roles advertised duplicate or inactive bindings");
+            KeybindRegistry.Live.Settings[Base + Equipment].Down!(player);
+            granted = false;
+            grant.Forget(player);
+            if (temporary.Visible || !regular.Visible || !regular.Keys.Order().SequenceEqual([3, 4, 5, 7]))
+                throw new Exception("Underlying shortcut, modifier and item were not restored");
+            KeybindRegistry.Live.Settings[Base + Equipment].Down!(player);
+            if (casts != 1) throw new Exception("Spare remained live after the grant ended");
+            KeybindRegistry.Live.Settings[Base + 5].Down!(player);
+            if (casts != 2) throw new Exception("Item did not return to the free shortcut");
+        }
+    }
+
     private sealed class Display : IAbilityStripDisplay
     {
-        public bool Fail;
+        public bool Fail, Visible;
+        public readonly List<int> Keys = new();
+        private readonly List<int> _pending = new();
         public bool IsReady => true;
         public bool RequiresRefresh => true;
-        public string KeyToken(Player player, int id, string fallback) => fallback;
-        public void Hide(Player player) { }
+        public string KeyToken(Player player, int id, string fallback)
+        {
+            _pending.Add(id - Base);
+            return fallback;
+        }
+        public void Hide(Player player) => Visible = false;
         public void Show(Player player, string line)
         {
+            Keys.Clear();
+            Keys.AddRange(_pending);
+            _pending.Clear();
             if (Fail) throw new InvalidOperationException("simulated display failure");
+            Visible = true;
         }
     }
 }
