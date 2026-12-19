@@ -24,14 +24,18 @@ public interface IAbilityStripDisplay
 /// An active action retains its assignment while blocked, on cooldown or already in effect.</summary>
 public readonly struct HeldAbility
 {
-    public HeldAbility(StripAction action, bool hasControl = true)
+    public HeldAbility(StripAction action, bool hasControl = true, AbilityKey? avoidShortcut = null)
     {
         Action = action;
         HasControl = hasControl;
+        AvoidShortcut = avoidShortcut;
     }
 
     public StripAction Action { get; }
     public bool HasControl { get; }
+
+    /// <summary>Skip a slot and its modified form when its suggested key conflicts with native controls.</summary>
+    public AbilityKey? AvoidShortcut { get; }
 }
 
 /// <summary>One consumer's membership in the shared ability strip. Call on the game thread.</summary>
@@ -194,7 +198,15 @@ public sealed class AbilityStrip : IDisposable
 
             if (held != null)
             {
-                if (action.HasControl) AbilityKeys.ReserveShortcuts(player, layout);
+                if (action.HasControl)
+                {
+                    AbilityKeys.ReserveShortcuts(player, layout);
+                    if (action.AvoidShortcut is { } key)
+                    {
+                        int slot = AbilityKeys.SlotIndex(key);
+                        if (slot >= 0) layout.Reserve(slot);
+                    }
+                }
                 layout.AddItem(action.Action, action.HasControl);
             }
             view.Layout = layout;
