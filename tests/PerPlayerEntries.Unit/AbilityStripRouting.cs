@@ -107,12 +107,26 @@ internal static class AbilityStripRouting
             var regular = new Display();
             var temporary = new Display();
             bool granted = false;
-            int casts = 0;
+            int casts = 0, regularPresses = 0, grantPresses = 0;
+            const int grantPriority = 101;
+            // Model an already-loaded air support lease competing for a temporary role's first key.
+            using var air = AbilityKeys.Acquire("air", (_, key, _) =>
+            {
+                if (key != AbilityKey.Ability1) return false;
+                regularPresses++;
+                return true;
+            }, priority: 100);
+            using var lent = AbilityKeys.Acquire("grant", (_, key, _) =>
+            {
+                if (!granted || AbilityKeys.SlotIndex(key) < 0) return false;
+                grantPresses++;
+                return true;
+            }, priority: grantPriority);
             AbilityStrip RegisterGrant() => AbilityStrip.Register("grant", temporary, (_, layout) =>
             {
                 if (!granted) return;
                 for (int i = 0; i < 3; i++) layout.Shortcut(i, new("lent"));
-            }, priority: 100);
+            }, priority: grantPriority);
             AbilityStrip RegisterRole() => AbilityStrip.Register("role", regular, (_, layout) =>
             {
                 layout.Shortcut(0, new("original"), new("alternate"));
@@ -131,9 +145,16 @@ internal static class AbilityStripRouting
             // The old alternate is shadowed too. Each key is resolved exactly once.
             if (regular.Visible || !temporary.Visible || !temporary.Keys.Order().SequenceEqual([3, 4, 5, 6, Equipment]))
                 throw new Exception("Overlapping roles advertised duplicate or inactive bindings");
+            var firstKey = KeybindRegistry.Live.Settings[Base + 4];
+            firstKey.Down!(player);
+            firstKey.Up!(player);
+            if ((regularPresses, grantPresses) != (0, 1)) throw new Exception("Higher-priority grant lost the key");
             KeybindRegistry.Live.Settings[Base + Equipment].Down!(player);
             granted = false;
             grant.Forget(player);
+            firstKey.Down!(player);
+            firstKey.Up!(player);
+            if ((regularPresses, grantPresses) != (1, 1)) throw new Exception("Previous handler did not regain its key");
             if (temporary.Visible || !regular.Visible || !regular.Keys.Order().SequenceEqual([3, 4, 5, 7]))
                 throw new Exception("Underlying shortcut, modifier and item were not restored");
             KeybindRegistry.Live.Settings[Base + Equipment].Down!(player);
