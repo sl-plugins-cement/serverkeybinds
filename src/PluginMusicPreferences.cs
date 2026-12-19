@@ -45,8 +45,7 @@ public static class PluginMusicPreferences
                 Path.Combine(directory, "plugin_music_volume.txt"));
             bool english = string.Equals(KeybindRegistry.Language, "en", StringComparison.OrdinalIgnoreCase);
             var block = KeybindRegistry.ClaimBlock(SssIdBlocks.GlobalMusic, "Plugin Music")
-                .InCategory(SettingsCategory.Announcements)
-                .Header(english ? "Plugin music" : "插件音乐")
+                .InCategory(SettingsCategory.Other)
                 .AddTwoButtons(1, english ? "Plugin music" : "插件音乐",
                     english ? "On" : "开启", english ? "Muted" : "静音",
                     IsMuted, false,
