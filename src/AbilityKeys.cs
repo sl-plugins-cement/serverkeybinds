@@ -220,6 +220,9 @@ public static class AbilityKeys
     {
         if (player == null) return;
         Owners.Remove((player.PlayerId, key));
+        // A newly available contextual handler may outrank the strip. Never give it a
+        // press made against the item's old assignment, or a matching release.
+        if (SlotIndex(key) >= 0 && AbilityStrip.ConsumeStalePress(player, SettingId(key))) return;
         bool modifier = ModifierHeld.Contains(player.PlayerId);
         foreach (Lease lease in Leases.ToArray())
         {
@@ -247,7 +250,7 @@ public static class AbilityKeys
 
     private static void Up(Player player, AbilityKey key)
     {
-        if (player == null || !Owners.TryGetValue((player.PlayerId, key), out Lease lease)) return;
+        if (player == null || !Owners.TryGetValue((player.PlayerId, key), out var lease)) return;
         Owners.Remove((player.PlayerId, key));
         InvokeUp(lease, player, key);
     }
@@ -314,7 +317,7 @@ public static class AbilityKeys
         foreach ((int PlayerId, AbilityKey Key) owned in owed)
         {
             // A release handler may itself have settled or reassigned this key.
-            if (!Owners.TryGetValue(owned, out Lease current) || !ReferenceEquals(current, lease)) continue;
+            if (!Owners.TryGetValue(owned, out var current) || !ReferenceEquals(current, lease)) continue;
             Owners.Remove(owned);
             Player? player = Player.Get(owned.PlayerId);
             if (player != null) InvokeUp(lease, player, owned.Key);
@@ -388,7 +391,8 @@ public static class AbilityKeys
 /// </summary>
 public sealed class AbilityKeyExtras
 {
-    private static readonly HashSet<int> ReservedLocals = new() { 0, 1, 2, 4, 5, 6, 7, 9, 12 };
+    // 12 is retired. Clients may still have a saved proximity-voice binding for it.
+    private static readonly HashSet<int> ReservedLocals = new() { 0, 1, 2, 4, 5, 6, 7, 9, 12, 13 };
     private readonly string _owner;
     private readonly List<Action<KeybindBlock>> _entries = new();
     private readonly HashSet<int> _locals = new();

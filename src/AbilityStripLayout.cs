@@ -25,7 +25,7 @@ public readonly struct StripAction
 /// The shared item allocator runs after every fixed provider, independently of registration order.</summary>
 public sealed class AbilityStripLayout
 {
-    internal const int SpareLocal = 12;
+    internal const int SpareLocal = 13;
     private const string Gold = "#FFD54A";
     private const string Muted = "#90A4AE";
     // The 14.x hint fonts lack a mouse glyph. Two semicircles form an 18px oval. The narrower

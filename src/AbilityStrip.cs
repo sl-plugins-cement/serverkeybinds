@@ -110,7 +110,7 @@ public sealed class AbilityStrip : IDisposable
     public void Track(Player player)
     {
         if (_disposed || player == null || player.IsDestroyed || !player.IsAlive) return;
-        if (!Views.TryGetValue(player, out View view) || !view.IsCurrent(player))
+        if (!Views.TryGetValue(player, out var view) || !view.IsCurrent(player))
         {
             if (view != null) Remove(player);
             Views.Add(player, view = new View(player));
@@ -121,7 +121,7 @@ public sealed class AbilityStrip : IDisposable
 
     public void Forget(Player player)
     {
-        if (player == null || !Views.TryGetValue(player, out View view) || !view.Members.Remove(this)) return;
+        if (player == null || !Views.TryGetValue(player, out var view) || !view.Members.Remove(this)) return;
         if (view.Members.Count == 0) Remove(player);
         else Render(player, view);
     }
@@ -161,14 +161,14 @@ public sealed class AbilityStrip : IDisposable
             players.AddRange(Views.Keys);
             foreach (Player player in players)
             {
-                if (Views.TryGetValue(player, out View view)) Render(player, view);
+                if (Views.TryGetValue(player, out var view)) Render(player, view);
             }
         }
     }
 
     internal static void ModifierChanged(Player player)
     {
-        if (Views.TryGetValue(player, out View view)) Render(player, view);
+        if (Views.TryGetValue(player, out var view)) Render(player, view);
     }
 
     private void ReportProviderFailure(Exception ex)
@@ -268,21 +268,38 @@ public sealed class AbilityStrip : IDisposable
     private static bool OnDown(Player player, AbilityKey key, bool _) =>
         AbilityKeys.SlotIndex(key) >= 0 && Activate(player, AbilityKeys.SettingId(key));
 
-    private static void OnSpare(Player player) =>
-        Activate(player, AbilityKeys.BlockSettingId(AbilityStripLayout.SpareLocal));
+    private static void OnSpare(Player player)
+    {
+        int id = AbilityKeys.BlockSettingId(AbilityStripLayout.SpareLocal);
+        if (!ConsumeStalePress(player, id)) Activate(player, id);
+    }
+
+    // Recheck the last assignment before priority dispatch. Leave unrelated presses
+    // alone, including primary/secondary use and already reserved role shortcuts.
+    internal static bool ConsumeStalePress(Player player, int id)
+    {
+        if (!Views.TryGetValue(player, out var view) || view.Item is not { } source ||
+            view.Layout?.Matches(id) != true) return false;
+        try
+        {
+            Render(player, view);
+            return view.Item != source || view.Layout?.Matches(id) != true;
+        }
+        catch (Exception ex)
+        {
+            source.ReportProviderFailure(ex);
+            return true;
+        }
+    }
 
     private static bool Activate(Player player, int id)
     {
-        if (!Views.TryGetValue(player, out View view) || view.Item is not { } source ||
+        if (!Views.TryGetValue(player, out var view) || view.Item is not { } source ||
             view.Layout?.Matches(id) != true) return false;
         // A cooldown, rejected cast or stale display must never also fire a role ability.
         try
         {
-            // An inventory change or promotion can land between the last two refreshes.
-            // Consume the old key without casting if the displayed assignment has changed.
-            Render(player, view);
-            if (view.Item == source && view.Layout?.Matches(id) == true)
-                source._activate!(player);
+            source._activate!(player);
         }
         catch (Exception ex)
         {
@@ -303,7 +320,7 @@ public sealed class AbilityStrip : IDisposable
 
     private static void Remove(Player player)
     {
-        if (player == null || !Views.TryGetValue(player, out View view) || !Views.Remove(player)) return;
+        if (player == null || !Views.TryGetValue(player, out var view) || !Views.Remove(player)) return;
         view.Item = null;
         view.Layout = null;
         Hide(player, view);
@@ -314,7 +331,7 @@ public sealed class AbilityStrip : IDisposable
     private static void OnChangedRole(PlayerChangedRoleEventArgs ev)
     {
         // Another subscriber may already have equipped an item for the new life.
-        if (Views.TryGetValue(ev.Player, out View view) && !view.IsCurrent(ev.Player)) Remove(ev.Player);
+        if (Views.TryGetValue(ev.Player, out var view) && !view.IsCurrent(ev.Player)) Remove(ev.Player);
     }
     private static void Reset()
     {

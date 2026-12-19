@@ -200,7 +200,7 @@ local 9.
 | 1090002 | 次要使用 | `Mouse1` |
 | 1090004 / 1090005 / 1090006 | 技能 1 / 技能 2 / 技能 3 | `Z` / `X` / `T` |
 | 1090007 | 技能修饰键（按住） | `LeftControl` |
-| 1090012 | 装备备用键 (when a held item provider is loaded) | `Y` |
+| 1090013 | 装备备用键 (when a held item provider is loaded) | `Y` |
 
 Ids and control types in this block are fixed. The client saves a key as
 `SrvSp_<server>_<typeCode>_<settingId>`, so changing an id or a type discards players' saved
@@ -227,7 +227,8 @@ IDisposable lease = AbilityKeys.Acquire(
   owner. A throwing handler is logged and skipped.
 - **Extras.** `AbilityKeyExtras` (`Add`, `AddTwoButtons`, `AddTextArea`, `SettingId`) lets a consumer
   keep its own dedicated controls in the same group at ids it already ships. Locals 0, 1, 2, 4, 5, 6,
-  7, 9 and 12 belong to the shared keys and are rejected, and two consumers cannot use the same local.
+  7, 9 and 13 belong to the shared keys. Local 12 is retired. All are rejected, and two consumers
+  cannot use the same local.
 - **GUI.** `keysWorkInGui` marks players whose role must use the 技能 keys and the modifier while a
   native GUI is open; the SCP-079 camera interface counts as one. Those keys are sent to marked players
   with `preventInteractionOnGui: false` and to everyone else with `true`. While any lease has a
@@ -252,10 +253,12 @@ draws the line per player. Neither plugin needs a reference to the other.
   `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
 - Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or
   `HeldAbility(action, hasControl: false)` for passive ranks. The strip tries skill 1, then skill 2,
-  then the spare at local 12. Leave local 12 free. The suggested third key drops the gun and the
+  then the spare at local 13. The suggested third key drops the gun and the
   suggested modifier selects a keycard on stock clients. Neither is allocated to held actions.
   The server sees setting IDs and button edges, while the client resolves physical keys.
   Fire and aim stay native. A blocked cast or cooldown still consumes the assigned press.
+  If the item's assignment changes on press, the strip refreshes and consumes that press before
+  priority dispatch. The new owner gets the next press.
 - Both registration methods return a lease. Call `Track(player)` on equip or role entry and on state
   changes, `Forget(player)` on unequip, then `Dispose()` on disable. Modifier edges refresh immediately.
   The strip polls tracked players twice per second and clears on death, role change, leave or restart.
