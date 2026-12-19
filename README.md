@@ -251,11 +251,11 @@ draws the line per player. Neither plugin needs a reference to the other.
 - For a conditional handler outside that line, use `extras.ReserveShortcut(key, applies)` in its
   `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
 - Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or
-  `HeldAbility(action, hasControl: false)` for passive ranks. The first available slot wins, followed
-  by an unused modifier combination, then the shared spare at local 12. Leave local 12 free. Native
-  fire and aim remain available. A blocked cast or cooldown still consumes the assigned press.
-  Use `avoidShortcut` to skip a known native conflict, including the slot's modified form. The server
-  sees setting IDs and button edges, while the client resolves the physical keys.
+  `HeldAbility(action, hasControl: false)` for passive ranks. The strip tries skill 1, then skill 2,
+  then the spare at local 12. Leave local 12 free. The suggested third key drops the gun and the
+  suggested modifier selects a keycard on stock clients. Neither is allocated to held actions.
+  The server sees setting IDs and button edges, while the client resolves physical keys.
+  Fire and aim stay native. A blocked cast or cooldown still consumes the assigned press.
 - Both registration methods return a lease. Call `Track(player)` on equip or role entry and on state
   changes, `Forget(player)` on unequip, then `Dispose()` on disable. Modifier edges refresh immediately.
   The strip polls tracked players twice per second and clears on death, role change, leave or restart.

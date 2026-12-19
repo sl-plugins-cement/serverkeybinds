@@ -41,7 +41,6 @@ public sealed class AbilityStripLayout
     private readonly List<(int Id, StripAction Action, StripAction Alternate)> _fixed = new();
     private readonly List<(int Id, StripAction Action)> _equipment = new();
     private int _occupied;
-    private int _modified;
     private bool _alternateLayer;
 
     internal AbilityStripLayout() { }
@@ -51,16 +50,13 @@ public sealed class AbilityStripLayout
     {
         CheckSlot(slot);
         _occupied |= 1 << slot;
-        _modified |= 1 << slot;
     }
 
     /// <summary>A fixed role or inventory shortcut, numbered from zero. Reserve hidden alternate inputs too.</summary>
-    public void Shortcut(int slot, StripAction action, StripAction alternate = default, bool reserveModifier = false)
+    public void Shortcut(int slot, StripAction action, StripAction alternate = default)
     {
-        CheckSlot(slot);
-        _occupied |= 1 << slot;
+        Reserve(slot);
         if (!string.IsNullOrEmpty(alternate.Name)) _alternateLayer = true;
-        if (reserveModifier || !string.IsNullOrEmpty(alternate.Name)) _modified |= 1 << slot;
         _fixed.Add((AbilityKeys.FirstSlotId + slot, action, alternate));
     }
 
@@ -79,42 +75,30 @@ public sealed class AbilityStripLayout
         if (secondary.HasValue) _equipment.Add((AbilityKeys.SecondaryUseId, secondary.Value));
     }
 
-    // A gun keeps native fire and aim. Its extra action gets the first free unmodified shortcut,
-    // then a free modifier combination, then the shared spare when all six are taken.
+    // T drops a gun and Left Ctrl selects a keycard on stock clients. Physical rebinds
+    // are client-only. Keep held actions off slot 3 and never borrow a role's modifier.
     internal int ItemSetting { get; private set; }
-    internal bool ItemModified { get; private set; }
     internal bool HasContent => _fixed.Count + _equipment.Count > 0;
 
     internal void AddItem(StripAction action, bool hasControl)
     {
         if (hasControl)
         {
-            int slot = FreeSlot(_occupied);
-            if (slot < 0)
-            {
-                slot = FreeSlot(_modified);
-                ItemModified = slot >= 0;
-            }
-            ItemSetting = slot < 0 ? AbilityKeys.BlockSettingId(SpareLocal) : AbilityKeys.FirstSlotId + slot;
+            ItemSetting = (_occupied & 1) == 0 ? AbilityKeys.FirstSlotId
+                : (_occupied & 2) == 0 ? AbilityKeys.FirstSlotId + 1
+                : AbilityKeys.BlockSettingId(SpareLocal);
         }
         _equipment.Add((ItemSetting, action));
     }
 
-    private static int FreeSlot(int mask)
-    {
-        for (int i = 0; i < AbilityKeys.SlotCount; i++)
-            if ((mask & (1 << i)) == 0) return i;
-        return -1;
-    }
-
-    internal bool Matches(int id, bool modified) => id != 0 && ItemSetting == id && (!ItemModified || modified);
+    internal bool Matches(int id) => id != 0 && ItemSetting == id;
 
     internal string Compose(Func<int, string, string> key, bool held)
     {
         if (!HasContent) return string.Empty;
         bool compact = _equipment.Count > 0;
         bool alternate = held && _alternateLayer;
-        string modifier = _alternateLayer || ItemModified ? key(AbilityKeys.ModifierId, "[修饰键]") : "";
+        string modifier = _alternateLayer ? key(AbilityKeys.ModifierId, "[修饰键]") : "";
         var line = new StringBuilder("<size=20>");
         if (!compact) Colour(line, Muted, "技能：");
         if (alternate) Colour(line, Gold, modifier + "+ ");
@@ -146,7 +130,6 @@ public sealed class AbilityStripLayout
                 if (!held && id == AbilityKeys.PrimaryUseId) label = PrimaryIcon;
                 else if (!held && id == AbilityKeys.SecondaryUseId) label = SecondaryIcon;
                 else label = key(id, Fallback(id));
-                if (ItemModified && id == ItemSetting) label = modifier + "+" + label;
                 Colour(line, Gold, label + " ");
             }
             WriteAction(line, action, compact);

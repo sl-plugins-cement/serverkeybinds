@@ -24,18 +24,14 @@ public interface IAbilityStripDisplay
 /// An active action retains its assignment while blocked, on cooldown or already in effect.</summary>
 public readonly struct HeldAbility
 {
-    public HeldAbility(StripAction action, bool hasControl = true, AbilityKey? avoidShortcut = null)
+    public HeldAbility(StripAction action, bool hasControl = true)
     {
         Action = action;
         HasControl = hasControl;
-        AvoidShortcut = avoidShortcut;
     }
 
     public StripAction Action { get; }
     public bool HasControl { get; }
-
-    /// <summary>Skip a slot and its modified form when its suggested key conflicts with native controls.</summary>
-    public AbilityKey? AvoidShortcut { get; }
 }
 
 /// <summary>One consumer's membership in the shared ability strip. Call on the game thread.</summary>
@@ -92,7 +88,7 @@ public sealed class AbilityStrip : IDisposable
         {
             _keys = AbilityKeys.Acquire("AbilityStrip", OnDown, priority: 1, extras: extras =>
                 extras.Add(AbilityStripLayout.SpareLocal, "装备备用键", KeyCode.Y,
-                    "技能键和修饰组合都占用时，用这个键发动手中装备的技能。", OnSpare));
+                    "技能 1 和 2 都占用时，用这个键发动手中装备的技能。", OnSpare));
         }
         Sources.Add(this);
         if (Sources.Count == 1)
@@ -198,15 +194,7 @@ public sealed class AbilityStrip : IDisposable
 
             if (held != null)
             {
-                if (action.HasControl)
-                {
-                    AbilityKeys.ReserveShortcuts(player, layout);
-                    if (action.AvoidShortcut is { } key)
-                    {
-                        int slot = AbilityKeys.SlotIndex(key);
-                        if (slot >= 0) layout.Reserve(slot);
-                    }
-                }
+                if (action.HasControl) AbilityKeys.ReserveShortcuts(player, layout);
                 layout.AddItem(action.Action, action.HasControl);
             }
             view.Layout = layout;
@@ -238,16 +226,16 @@ public sealed class AbilityStrip : IDisposable
         }
     }
 
-    private static bool OnDown(Player player, AbilityKey key, bool modifier) =>
-        AbilityKeys.SlotIndex(key) >= 0 && Activate(player, AbilityKeys.SettingId(key), modifier);
+    private static bool OnDown(Player player, AbilityKey key, bool _) =>
+        AbilityKeys.SlotIndex(key) >= 0 && Activate(player, AbilityKeys.SettingId(key));
 
     private static void OnSpare(Player player) =>
-        Activate(player, AbilityKeys.BlockSettingId(AbilityStripLayout.SpareLocal), AbilityKeys.IsModifierHeld(player));
+        Activate(player, AbilityKeys.BlockSettingId(AbilityStripLayout.SpareLocal));
 
-    private static bool Activate(Player player, int id, bool modifier)
+    private static bool Activate(Player player, int id)
     {
         if (!Views.TryGetValue(player, out View view) || view.Item is not { } source ||
-            view.Layout?.Matches(id, modifier) != true) return false;
+            view.Layout?.Matches(id) != true) return false;
         // A cooldown, rejected cast or stale display must never also fire a role ability.
         try
         {
@@ -255,7 +243,7 @@ public sealed class AbilityStrip : IDisposable
             // Consume the old key without casting if the displayed assignment has changed.
             if (!player.IsAlive) return true;
             Render(player, view);
-            if (view.Item == source && view.Layout?.Matches(id, modifier) == true)
+            if (view.Item == source && view.Layout?.Matches(id) == true)
                 source._activate!(player);
         }
         catch (Exception ex)
