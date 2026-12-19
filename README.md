@@ -200,6 +200,7 @@ local 9.
 | 1090002 | 次要使用 | `Mouse1` |
 | 1090004 / 1090005 / 1090006 | 技能 1 / 技能 2 / 技能 3 | `Z` / `X` / `T` |
 | 1090007 | 技能修饰键（按住） | `LeftControl` |
+| 1090013 | 装备备用键 (when a held item provider is loaded) | `Y` |
 
 Ids and control types in this block are fixed. The client saves a key as
 `SrvSp_<server>_<typeCode>_<settingId>`, so changing an id or a type discards players' saved
@@ -226,7 +227,8 @@ IDisposable lease = AbilityKeys.Acquire(
   owner. A throwing handler is logged and skipped.
 - **Extras.** `AbilityKeyExtras` (`Add`, `AddTwoButtons`, `AddTextArea`, `SettingId`) lets a consumer
   keep its own dedicated controls in the same group at ids it already ships. Locals 0, 1, 2, 4, 5, 6,
-  7 and 9 belong to the shared keys and are rejected, and two consumers cannot use the same local.
+  7, 9 and 13 belong to the shared keys. Local 12 is retired. All are rejected, and two consumers
+  cannot use the same local.
 - **GUI.** `keysWorkInGui` marks players whose role must use the 技能 keys and the modifier while a
   native GUI is open; the SCP-079 camera interface counts as one. Those keys are sent to marked players
   with `preventInteractionOnGui: false` and to everyone else with `true`. While any lease has a
@@ -237,6 +239,32 @@ IDisposable lease = AbilityKeys.Acquire(
   `FirstSlotId` and `ModifierId`, and the constant `SlotCount` (3). Ids include `KeybindRegistry.IdOffset`.
 - **Trace.** With `keybinds trace on`, each press logs `ability key <key> (player <id>) handled by '<owner>'`
   or `not handled`.
+
+### Shared ability strip
+
+`ServerKeybinds` combines controls into one line and assigns one extra action to the held item.
+Each consumer supplies an `IAbilityStripDisplay` using its existing hint adapter. Only one adapter
+draws the line per player. Neither plugin needs a reference to the other.
+
+- Register fixed controls with `AbilityStrip.Register`. Describe role shortcuts and their alternates
+  with `Shortcut`, reserve hidden slots with `Reserve`, and use `Use` for existing primary and secondary
+  handlers. Fixed providers can be queried for any item holder. Return only their current controls.
+  When roles overlap, pass the same `priority` as their `AbilityKeys.Acquire` handlers. The first
+  claim on each slot wins both layers, in descending priority and then registration order.
+  Worn items, passives and primary/secondary actions remain independent.
+- For a conditional handler outside that line, use `extras.ReserveShortcut(key, applies)` in its
+  `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
+- Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or
+  `HeldAbility(action, hasControl: false)` for passive ranks. The strip tries skill 1, then skill 2,
+  then the spare at local 13. The suggested third key drops the gun and the
+  suggested modifier selects a keycard on stock clients. Neither is allocated to held actions.
+  The server sees setting IDs and button edges, while the client resolves physical keys.
+  Fire and aim stay native. A blocked cast or cooldown still consumes the assigned press.
+  If the item's assignment changes on press, the strip refreshes and consumes that press before
+  priority dispatch. The new owner gets the next press.
+- Both registration methods return a lease. Call `Track(player)` on equip or role entry and on state
+  changes, `Forget(player)` on unequip, then `Dispose()` on disable. Modifier edges refresh immediately.
+  The strip polls tracked players twice per second and clears on death, role change, leave or restart.
 
 ## Categories and order
 

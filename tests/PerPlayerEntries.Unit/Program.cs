@@ -7,6 +7,10 @@ internal static class Program
     {
         (string Name, Action Test)[] tests =
         {
+            ("saved_setting_ids_do_not_collide", AbilityStripRouting.CheckSettings),
+            ("held_item_respects_owned_shortcuts", AbilityStripRouting.Check),
+            ("temporary_role_restores_underlying_slots", AbilityStripRouting.CheckOverlap),
+            ("unloading_inventory_provider_releases_item_key_immediately", AbilityStripRouting.CheckInventoryUnload),
             // Refresh coordinator: debounce, coalesce, identical skip, rate limits, single recording point.
             ("debounce_coalesces_and_keeps_latest_snapshot", DebounceCoalescesAndKeepsLatestSnapshot),
             ("identical_fingerprint_is_suppressed", IdenticalFingerprintIsSuppressed),
