@@ -132,7 +132,9 @@ public sealed class AbilityStrip : IDisposable
 
     public void Forget(Player player)
     {
-        if (player == null || !Views.TryGetValue(player, out var view) || !view.Members.Remove(this)) return;
+        if (player == null || !Views.TryGetValue(player, out var view)) return;
+        // A held item also consults untracked fixed providers for inventory shortcuts.
+        if (!view.Members.Remove(this) && !(_disposed && _describe != null && view.Item != null)) return;
         if (view.Members.Count == 0) Remove(player);
         else Render(player, view);
     }
@@ -342,7 +344,7 @@ public sealed class AbilityStrip : IDisposable
     private static void OnChangedRole(PlayerChangedRoleEventArgs ev)
     {
         // Another subscriber may already have equipped an item for the new life.
-        if (Views.TryGetValue(ev.Player, out var view) && !view.IsCurrent(ev.Player)) Remove(ev.Player);
+        if (ev.Player != null && Views.TryGetValue(ev.Player, out var view) && !view.IsCurrent(ev.Player)) Remove(ev.Player);
     }
     private static void Reset()
     {

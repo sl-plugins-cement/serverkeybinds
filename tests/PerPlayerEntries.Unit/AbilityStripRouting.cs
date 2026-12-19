@@ -164,6 +164,27 @@ internal static class AbilityStripRouting
         }
     }
 
+    internal static void CheckInventoryUnload()
+    {
+        var player = new Player();
+        var display = new Display();
+        int casts = 0;
+        using var gun = AbilityStrip.RegisterHeldItem("gun", display,
+            _ => new HeldAbility(new("item")), _ => casts++);
+        // Inventory shortcuts also apply to players outside the provider's roster.
+        using (AbilityStrip.Register("inventory", new Display(), (_, layout) => layout.Reserve(0)))
+        {
+            gun.Track(player);
+            if (!display.Keys.SequenceEqual([5])) throw new Exception("Inventory did not reserve the first slot");
+            LabApi.Events.Handlers.PlayerEvents.ChangedRole?.Invoke(new(null!));
+        }
+        if (!display.Keys.SequenceEqual([4])) throw new Exception("Item display still uses the old key after unload");
+        KeybindRegistry.Live.Settings[Base + 5].Down!(player);
+        if (casts != 0) throw new Exception("Old key still activated the item");
+        KeybindRegistry.Live.Settings[Base + 4].Down!(player);
+        if (casts != 1) throw new Exception("New key did not activate the item");
+    }
+
     private sealed class Display : IAbilityStripDisplay
     {
         public bool Fail, Visible;
