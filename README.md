@@ -21,8 +21,8 @@ keybinds uses this registry.
   block in `SssIdBlocks` is table data: it needs no version bump, changelog entry or redeploy.
 - New native entry types are covered without a library change through `AddNative` (below).
 - Consumers build the library from source through a `ProjectReference`. The metarepo's shared
-  build props supply `ServerKeybindsProject` (see the metarepo's
-  [build dependencies](../docs/local-test-environment.md#build-dependencies)); `-p:ServerKeybindsProject=<path>`
+  build props supply `ServerKeybindsProject` (see "Build dependencies" in the metarepo's
+  `docs/local-test-environment.md`); `-p:ServerKeybindsProject=<path>`
   overrides it:
 
 ```xml
