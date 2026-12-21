@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/ConsoleBind/UseGesture.cs" Link="UseGesture.cs" />
     <Compile Include="../../src/SssRefreshCoordinator.cs" Link="SssRefreshCoordinator.cs" />
     <Compile Include="../../src/SssInterestIndex.cs" Link="SssInterestIndex.cs" />
     <Compile Include="../../src/SssViewFingerprint.cs" Link="SssViewFingerprint.cs" />

@@ -7,6 +7,15 @@ internal static class Program
     {
         (string Name, Action Test)[] tests =
         {
+            ("native_use_requires_two_matching_fast_edges", () =>
+            {
+                var gesture = new UseGesture();
+                if (gesture.DoubleTap(1, 0f) || gesture.DoubleTap(1, .6f) ||
+                    gesture.DoubleTap(2, .7f) || !gesture.DoubleTap(2, .9f) ||
+                    gesture.DoubleTap(2, 1f) || gesture.DoubleTap(1, 1.1f) ||
+                    !gesture.DoubleTap(1, 1.3f))
+                    throw new Exception("Unexpected native use gesture");
+            }),
             // Refresh coordinator: debounce, coalesce, identical skip, rate limits, single recording point.
             ("debounce_coalesces_and_keeps_latest_snapshot", DebounceCoalescesAndKeepsLatestSnapshot),
             ("identical_fingerprint_is_suppressed", IdenticalFingerprintIsSuppressed),
