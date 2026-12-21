@@ -6,6 +6,7 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- The beta reminder and console help show manual `.kb p` and `.kb s` alongside the built-in controls.
 - 6.7.0 adds native coin and movement controls for shared Primary and Secondary Use on beta clients without SSS.
 
 - 6.6.1: `.binds` suggests a free letter for keys the beta client's `cmdbind` rejects (mouse buttons,

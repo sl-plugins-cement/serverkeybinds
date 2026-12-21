@@ -209,7 +209,7 @@ internal static class ConsoleBindFallback
         }
 
         var text = new StringBuilder();
-        text.AppendLine("手持技能硬币时，左键主要使用，潜行时左键次要使用。也可双击潜行 / 冲刺，第二下按住可持续使用。");
+        text.AppendLine("技能硬币无需绑定：左键或 .kb p 主要使用，按住潜行（默认 C）点左键或 .kb s 次要使用。也可双击潜行 / 冲刺，第二下按住可持续使用。");
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
         text.AppendLine("把下面每条 cmdbind 命令原样输入或粘贴，一次一条，之后按该键即可。");
         text.AppendLine("按键可以换成任意字母、数字或 F1-F12（鼠标键、Ctrl、Shift 等绑不上；X、G、1 会同时切换手中物品）。绑定会一直保存在本机。");
@@ -344,7 +344,7 @@ internal static class ConsoleBindFallback
 
         RemindedThisRound.Add(userId);
         player.SendConsoleMessage(
-            "双击潜行 / 冲刺可触发主要 / 次要使用，第二下按住可持续使用。你的客户端没有「服务器专属设置」页：输入 .binds，" +
+            "可直接输入 .kb p（主要）或 .kb s（次要）。双击潜行 / 冲刺可触发主要 / 次要使用，第二下按住可持续使用。你的客户端没有「服务器专属设置」页：输入 .binds，" +
             "把列出的 cmdbind 命令逐条输入或粘贴即可。用绑定的键按一次技能后，这条提示不再出现。",
             "yellow");
 
