@@ -183,6 +183,9 @@ internal static class ConsoleBindFallback
         return true;
     }
 
+    // A forced release may have cleared the latch while its console timer is still pending.
+    internal static void CancelPendingRelease(Player player, int id) => PendingRelease.Remove((player.UserId, id));
+
     private static void ReleaseIfOwed((string UserId, int SettingId) key, int token, int generation)
     {
         if (generation != _generation || !PendingRelease.TryGetValue(key, out int owed) || owed != token)
