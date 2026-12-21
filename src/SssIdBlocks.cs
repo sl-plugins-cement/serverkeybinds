@@ -124,6 +124,9 @@ public static class SssIdBlocks
     /// <summary>FpcPerf per-player switches for its client relief limits (gunshot sounds, bullet impacts).</summary>
     public const int FpcPerf = 1250000;
 
+    /// <summary>旧城区摄像头的单房间断电键。</summary>
+    public const int XzdDistrict = 1260000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>
