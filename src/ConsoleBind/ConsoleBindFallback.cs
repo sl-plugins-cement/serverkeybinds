@@ -61,6 +61,7 @@ internal static class ConsoleBindFallback
         }
 
         _generation++;
+        NativeUseFallback.Start();
         PlayerEvents.Joined += OnJoined;
         ServerEvents.RoundStarted += OnRoundStarted;
         if (!_commandsRegistered)
@@ -91,6 +92,7 @@ internal static class ConsoleBindFallback
 
         _enabled = false;
         _generation++;
+        NativeUseFallback.Stop();
         PlayerEvents.Joined -= OnJoined;
         ServerEvents.RoundStarted -= OnRoundStarted;
         PendingRelease.Clear();
@@ -149,6 +151,7 @@ internal static class ConsoleBindFallback
         }
 
         var key = (player.UserId, keybind.SettingId);
+        NativeUseFallback.TakeOver(player, keybind.SettingId);
         bool latched = KeybindRegistry.IsLatched(player, keybind.SettingId);
         if (toggle && latched)
         {
@@ -206,6 +209,7 @@ internal static class ConsoleBindFallback
         }
 
         var text = new StringBuilder();
+        text.AppendLine("抛硬币触发主要使用，潜行时抛触发次要使用。也可双击潜行 / 冲刺，第二下按住可持续使用。");
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
         text.AppendLine("把下面每条 cmdbind 命令原样输入或粘贴，一次一条，之后按该键即可。");
         text.AppendLine("按键可以换成任意字母、数字或 F1-F12（鼠标键、Ctrl、Shift 等绑不上；X、G、1 会同时切换手中物品）。绑定会一直保存在本机。");
@@ -340,7 +344,7 @@ internal static class ConsoleBindFallback
 
         RemindedThisRound.Add(userId);
         player.SendConsoleMessage(
-            "本服的技能按键需要绑定后才能使用。你的客户端没有「服务器专属设置」页：输入 .binds，" +
+            "双击潜行 / 冲刺可触发主要 / 次要使用，第二下按住可持续使用。你的客户端没有「服务器专属设置」页：输入 .binds，" +
             "把列出的 cmdbind 命令逐条输入或粘贴即可。用绑定的键按一次技能后，这条提示不再出现。",
             "yellow");
 

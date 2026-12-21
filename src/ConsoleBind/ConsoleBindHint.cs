@@ -30,9 +30,9 @@ internal static class ConsoleBindHint
         // Onboarding: plain readouts that name the control and what to type.
         NoticeResult result = scope.ShowNotice(player, Key, NoticeRegion.Bottom, new[]
         {
-            new TextRow(24, new TextSpan("技能按键需要在控制台绑定", "#FFCB6B", bold: true)),
+            new TextRow(24, new TextSpan("主要 / 次要使用：双击潜行 / 冲刺，第二下可按住", "#FFCB6B", bold: true)),
             new TextRow(22, new TextSpan("按 ~ 打开控制台，输入 ", "#EAF6FF"), new TextSpan(".binds", "#FFCB6B", bold: true)),
-            new TextRow(22, new TextSpan("把列出的 cmdbind 命令逐条输入或粘贴即可", "#EAF6FF")),
+            new TextRow(22, new TextSpan("抛硬币也可主要使用，潜行时抛为次要使用", "#EAF6FF")),
         }, height: 100, priority: 50, duration: DurationSeconds);
         return result is NoticeResult.Visible or NoticeResult.Queued;
 #else

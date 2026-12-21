@@ -6,6 +6,8 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.7.0 adds native coin and movement controls for shared Primary and Secondary Use on beta clients without SSS.
+
 - 6.6.1: `.binds` suggests a free letter for keys the beta client's `cmdbind` rejects (mouse buttons,
   modifiers), so 主要使用, 次要使用 and 技能修饰键 lines bind as pasted, and for X, G and 1, whose presses
   also switch the held item on that client (技能 2 no longer defaults to X).

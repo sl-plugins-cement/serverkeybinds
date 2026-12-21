@@ -356,10 +356,16 @@ players' saved values, because the client stores them by id.
 ## Console-bind fallback (temporary, 15.0 beta)
 
 **Temporary.** The 15.0 beta client receives the settings pack but has no Server-Specific Settings
-tab, so its players cannot assign any keybind. Until 15.0 ships the tab, players bind keys through the
+tab, so its players cannot assign any keybind. Players can bind keys through the
 native client console instead. Remove `src/ConsoleBind`, its two hooks in `KeybindRegistry`, the
-`console_bind_fallback` key and this section once it does.
+`console_bind_fallback` key and this section when the client ships the tab.
 
+- **Primary / Secondary Use without setup.** With the fallback enabled and no settings tab,
+  flip a coin for primary or flip while sneaking for secondary. Cancelled flips stay with the
+  plugin that handled them. No coin is granted or consumed by this library. With occupied or
+  empty hands, enter sneak twice for primary or sprint twice for secondary within 0.4 seconds.
+  Hold the second stance to hold the action and leave it to release. These gestures also apply
+  during normal movement. Console commands remain available for roles without those stances.
 - **`.binds`** lists the keybinds the player would see in the tab right now (active, visible blocks, in
   menu order) under their block headers. Each entry is two lines: its label, then the exact native
   line using its suggested key, for example `技能 1：` followed by `cmdbind Z .kb 1`. The command
