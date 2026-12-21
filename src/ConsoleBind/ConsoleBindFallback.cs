@@ -209,7 +209,7 @@ internal static class ConsoleBindFallback
         }
 
         var text = new StringBuilder();
-        text.AppendLine("抛硬币触发主要使用，潜行时抛触发次要使用。也可双击潜行 / 冲刺，第二下按住可持续使用。");
+        text.AppendLine("手持技能硬币时，左键主要使用，潜行时左键次要使用。也可双击潜行 / 冲刺，第二下按住可持续使用。");
         text.AppendLine("你的客户端没有「服务器专属设置」页时，用控制台绑定按键：");
         text.AppendLine("把下面每条 cmdbind 命令原样输入或粘贴，一次一条，之后按该键即可。");
         text.AppendLine("按键可以换成任意字母、数字或 F1-F12（鼠标键、Ctrl、Shift 等绑不上；X、G、1 会同时切换手中物品）。绑定会一直保存在本机。");

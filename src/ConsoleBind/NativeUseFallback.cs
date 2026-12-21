@@ -7,15 +7,13 @@ using UnityEngine;
 
 namespace ServerKeybinds;
 
-// Beta clients have no settings tab. A successful flip gives a tap, while stance edges
-// also work with a full inventory, a tool equipped, or a card that forces empty hands.
+// Stance edges support empty hands and tools that cannot be replaced with coins.
 internal static class NativeUseFallback
 {
     private static readonly Dictionary<Player, UseGesture> Gestures = new();
 
     internal static void Start()
     {
-        PlayerEvents.FlippedCoin += OnFlip;
         PlayerEvents.MovementStateChanged += OnMovement;
         PlayerEvents.ChangedRole += OnRole;
         PlayerEvents.Left += OnLeft;
@@ -23,7 +21,6 @@ internal static class NativeUseFallback
 
     internal static void Stop()
     {
-        PlayerEvents.FlippedCoin -= OnFlip;
         PlayerEvents.MovementStateChanged -= OnMovement;
         PlayerEvents.ChangedRole -= OnRole;
         PlayerEvents.Left -= OnLeft;
@@ -40,15 +37,8 @@ internal static class NativeUseFallback
         _ => 0
     };
 
-    private static void OnFlip(PlayerFlippedCoinEventArgs ev)
-    {
-        Player player = ev.Player;
-        if (!player.IsAlive || !KeybindRegistry.UsesConsoleControls(player)) return;
-        int id = Gestures.TryGetValue(player, out var gesture) && gesture.Sneaking
-            ? AbilityKeys.SecondaryUseId : AbilityKeys.PrimaryUseId;
-        if (!KeybindRegistry.IsLatched(player, id) && KeybindRegistry.TryConsoleKeybind(player, id, out var binding))
-            ConsoleBindFallback.Press(player, binding, false, out _);
-    }
+    internal static bool Sneaking(Player player) =>
+        Gestures.TryGetValue(player, out var gesture) && gesture.Sneaking;
 
     private static void OnMovement(PlayerMovementStateChangedEventArgs ev)
     {

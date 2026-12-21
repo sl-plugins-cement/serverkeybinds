@@ -14,6 +14,16 @@ public static partial class KeybindRegistry
         ConsoleBindFallback.Available && player?.ReferenceHub != null &&
         ServerSpecificSettingsSync.GetUserVersion(player.ReferenceHub) == 0;
 
+    /// <summary>Tap the shared use key for an ability coin. The owning plugin validates
+    /// the serial and cancels the native flip before calling this.</summary>
+    public static bool TryTapAbilityCoin(Player player)
+    {
+        if (!UsesConsoleControls(player) || !player.IsAlive) return false;
+        int id = NativeUseFallback.Sneaking(player) ? AbilityKeys.SecondaryUseId : AbilityKeys.PrimaryUseId;
+        return !IsLatched(player, id) && TryConsoleKeybind(player, id, out var binding)
+            && ConsoleBindFallback.Press(player, binding, false, out _);
+    }
+
     /// <summary>The command for an active, visible binding on a client without a settings tab.</summary>
     public static bool TryGetConsoleCommand(Player player, int settingId, out string command)
     {

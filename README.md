@@ -361,8 +361,9 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
 `console_bind_fallback` key and this section when the client ships the tab.
 
 - **Primary / Secondary Use without setup.** With the fallback enabled and no settings tab,
-  flip a coin for primary or flip while sneaking for secondary. Cancelled flips stay with the
-  plugin that handled them. No coin is granted or consumed by this library. With occupied or
+  click an ability coin for primary or sneak and click for secondary. Its owning plugin
+  identifies the serial, cancels the native flip and calls `KeybindRegistry.TryTapAbilityCoin`.
+  The library does not listen for ordinary coin flips. With occupied or
   empty hands, enter sneak twice for primary or sprint twice for secondary within 0.4 seconds.
   Hold the second stance to hold the action and leave it to release. These gestures also apply
   during normal movement. Console commands remain available for roles without those stances.

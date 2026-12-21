@@ -32,7 +32,7 @@ internal static class ConsoleBindHint
         {
             new TextRow(24, new TextSpan("主要 / 次要使用：双击潜行 / 冲刺，第二下可按住", "#FFCB6B", bold: true)),
             new TextRow(22, new TextSpan("按 ~ 打开控制台，输入 ", "#EAF6FF"), new TextSpan(".binds", "#FFCB6B", bold: true)),
-            new TextRow(22, new TextSpan("抛硬币也可主要使用，潜行时抛为次要使用", "#EAF6FF")),
+            new TextRow(22, new TextSpan("技能硬币：左键主要使用，潜行时左键次要使用", "#EAF6FF")),
         }, height: 100, priority: 50, duration: DurationSeconds);
         return result is NoticeResult.Visible or NoticeResult.Queued;
 #else
