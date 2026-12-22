@@ -124,6 +124,15 @@ public static class SssIdBlocks
     /// <summary>Global Music Player admin tower panel (Tools → 管理塔派对).</summary>
     public const int GlobalMusicTower = 1240000;
 
+    /// <summary>FpcPerf per-player switches for its client relief limits (gunshot sounds, bullet impacts).</summary>
+    public const int FpcPerf = 1250000;
+
+    /// <summary>
+    /// EmoteSystem emote wheel key, standing face and wheel slot pickers. The 14.x table reserves 1230000 for it,
+    /// but the 15.0 beta already uses that block for <see cref="PlayerUi"/>.
+    /// </summary>
+    public const int EmoteSystem = 1260000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>

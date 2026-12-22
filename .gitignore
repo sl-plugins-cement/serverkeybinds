@@ -28,3 +28,6 @@ generated/previews/
 output/
 CLAUDE.md
 
+
+# Task worktrees
+.worktrees/

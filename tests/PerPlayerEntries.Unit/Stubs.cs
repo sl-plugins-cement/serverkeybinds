@@ -1,8 +1,8 @@
-// Only the native entry types are stubbed, with the presentation properties the fingerprint reads.
+// Native entry types with the presentation properties the fingerprint reads.
 // The coordinator, interest index, ledger and fingerprint under test are production code.
 namespace UnityEngine
 {
-    public enum KeyCode { None = 0, X = 120, Z = 122 }
+    public enum KeyCode { None = 0, T = 116, X = 120, Y = 121, Z = 122, LeftControl = 306, Mouse0 = 323, Mouse1 = 324 }
 }
 
 namespace TMPro

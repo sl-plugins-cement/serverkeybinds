@@ -220,6 +220,9 @@ public static class AbilityKeys
     {
         if (player == null) return;
         Owners.Remove((player.PlayerId, key));
+        // A newly available contextual handler may outrank the strip. Never give it a
+        // press made against the item's old assignment, or a matching release.
+        if (SlotIndex(key) >= 0 && AbilityStrip.ConsumeStalePress(player, SettingId(key))) return;
         bool modifier = ModifierHeld.Contains(player.PlayerId);
         foreach (Lease lease in Leases.ToArray())
         {
@@ -247,7 +250,7 @@ public static class AbilityKeys
 
     private static void Up(Player player, AbilityKey key)
     {
-        if (player == null || !Owners.TryGetValue((player.PlayerId, key), out Lease lease)) return;
+        if (player == null || !Owners.TryGetValue((player.PlayerId, key), out var lease)) return;
         Owners.Remove((player.PlayerId, key));
         InvokeUp(lease, player, key);
     }
@@ -264,14 +267,19 @@ public static class AbilityKeys
         }
     }
 
+    internal static void ReserveShortcuts(Player player, AbilityStripLayout layout)
+    {
+        foreach (Lease lease in Leases) lease.Extras.ApplyReservations(player, layout);
+    }
+
     private static void OnModifierDown(Player player)
     {
-        if (player != null) ModifierHeld.Add(player.PlayerId);
+        if (player != null && ModifierHeld.Add(player.PlayerId)) AbilityStrip.ModifierChanged(player);
     }
 
     private static void OnModifierUp(Player player)
     {
-        if (player != null) ModifierHeld.Remove(player.PlayerId);
+        if (player != null && ModifierHeld.Remove(player.PlayerId)) AbilityStrip.ModifierChanged(player);
     }
 
     private static void Forget(Player? player)
@@ -309,7 +317,7 @@ public static class AbilityKeys
         foreach ((int PlayerId, AbilityKey Key) owned in owed)
         {
             // A release handler may itself have settled or reassigned this key.
-            if (!Owners.TryGetValue(owned, out Lease current) || !ReferenceEquals(current, lease)) continue;
+            if (!Owners.TryGetValue(owned, out var current) || !ReferenceEquals(current, lease)) continue;
             Owners.Remove(owned);
             Player? player = Player.Get(owned.PlayerId);
             if (player != null) InvokeUp(lease, player, owned.Key);
@@ -383,10 +391,12 @@ public static class AbilityKeys
 /// </summary>
 public sealed class AbilityKeyExtras
 {
-    private static readonly HashSet<int> ReservedLocals = new() { 0, 1, 2, 4, 5, 6, 7, 9 };
+    // 12 is retired. Clients may still have a saved proximity-voice binding for it.
+    private static readonly HashSet<int> ReservedLocals = new() { 0, 1, 2, 4, 5, 6, 7, 9, 12, 13 };
     private readonly string _owner;
     private readonly List<Action<KeybindBlock>> _entries = new();
     private readonly HashSet<int> _locals = new();
+    private readonly List<(int Slot, Func<Player, bool> Applies)> _reservations = new();
 
     internal AbilityKeyExtras(string owner) => _owner = owner;
 
@@ -394,6 +404,46 @@ public sealed class AbilityKeyExtras
 
     /// <summary>The absolute setting id of <paramref name="local"/> in the shared block.</summary>
     public int SettingId(int local) => AbilityKeys.BlockSettingId(local);
+
+    /// <summary>Keep a contextual key out of item allocation while an existing handler owns it.
+    /// This adds no settings and the reservation ends with the consumer's lease.</summary>
+    public AbilityKeyExtras ReserveShortcut(AbilityKey key, Func<Player, bool> applies)
+    {
+        int slot = AbilityKeys.SlotIndex(key);
+        if ((uint)slot >= AbilityKeys.SlotCount) throw new ArgumentOutOfRangeException(nameof(key));
+        _reservations.Add((slot, applies ?? throw new ArgumentNullException(nameof(applies))));
+        return this;
+    }
+
+    private bool _reservationFailed;
+
+    internal void ApplyReservations(Player player, AbilityStripLayout layout)
+    {
+        foreach (var entry in _reservations)
+        {
+            try
+            {
+                if (entry.Applies(player)) layout.Reserve(entry.Slot);
+            }
+            catch (Exception ex)
+            {
+                // Unknown ownership must not let an item steal a role key.
+                layout.Reserve(entry.Slot);
+                if (_reservationFailed) continue;
+                _reservationFailed = true;
+                Logger.Warn($"[ServerKeybinds] Shortcut reservation for '{_owner}' failed: {ex.GetBaseException().Message}");
+            }
+        }
+    }
+
+    // Only the shared strip can claim its reserved local. Keep it out of the menu
+    // until the first held-item provider acquires the lease.
+    internal void AddEquipmentKey(Action<Player> onPressed)
+    {
+        _locals.Add(AbilityStripLayout.SpareLocal);
+        _entries.Add(block => block.Add(AbilityStripLayout.SpareLocal, "装备备用键", KeyCode.Y,
+            "技能 1 和 2 都占用时，用这个键发动手中装备的技能。", onPressed));
+    }
 
     public AbilityKeyExtras AddTextArea(int local, string content)
     {
