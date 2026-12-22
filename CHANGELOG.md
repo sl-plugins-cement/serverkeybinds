@@ -6,6 +6,7 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.8.0 adds the shared ability strip and spare equipment key from the 14.x 6.6.0 below.
 - The beta reminder and console help show manual `.kb p` and `.kb s` alongside the built-in controls.
 - 6.7.0 adds native coin and movement controls for shared Primary and Secondary Use on beta clients without SSS.
 
@@ -25,6 +26,15 @@ frozen at 6 as a diagnostic since 6.1.0.
 - The `.binds` reminder repeats every round until the player's first accepted `.kb`, instead of
   showing once per server session.
 - Reserve block 1230000 (`SssIdBlocks.PlayerUi`) for PlayerUI's HUD size setting.
+- Reserve block 1260000 for EmoteSystem on 15.0: PlayerUI's HUD size already uses 1230000 there.
+
+## 6.6.0 (14.x) - Unreleased
+
+- Share one ability strip across role and held-item providers. Fixed inputs keep their handlers.
+- Retire ability local 12 to protect saved proximity-voice bindings.
+- Reserve ability local 13 for the spare equipment key, suggested Y. It appears while a held-item
+  provider is registered and handles an action when both of the first two slots are occupied.
+- Discard stale item presses before a newly available role handler can act on them.
 
 ## 6.5.1 - 2026-10-05
 
