@@ -623,6 +623,9 @@ public sealed class KeybindBlock
         public abstract ServerSpecificSettingBase? Build(int absoluteId, Player? player);
 
         public abstract void Invoke(Player player, ServerSpecificSettingBase setting);
+
+        /// <summary>Whether this could be the empty value of a client that never drew the entry.</summary>
+        public virtual bool MayBeUndrawn(ServerSpecificSettingBase setting) => false;
     }
 
     private sealed class DropdownSetting : ValueSetting
@@ -890,12 +893,12 @@ public sealed class KeybindBlock
         {
             if (setting is SSSliderSetting slider)
             {
-                // A client that never drew the slider, like every 15.0 beta client without the settings panel, reports
-                // zero instead of the default. A player's own choice always arrives once while dragging.
-                if (!slider.SyncDragging && slider.SyncFloatValue == 0f && _defaultValue != 0f) return;
                 _onChanged(player, Mathf.Clamp(slider.SyncFloatValue, _min, _max));
             }
         }
+
+        public override bool MayBeUndrawn(ServerSpecificSettingBase setting) =>
+            setting is SSSliderSetting { SyncDragging: false, SyncFloatValue: 0f } && _defaultValue != 0f;
     }
 
     private sealed class ButtonSetting : ValueSetting
