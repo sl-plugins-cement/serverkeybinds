@@ -6,6 +6,9 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.9.1: a slider's zero is held until the client reports its settings status. The 15.0 beta client has no settings tab,
+  never reports a status and answers zero for sliders it did not draw, which silenced all plugin music for it. A saved
+  zero from a client with the tab still arrives.
 - 6.9.0 adds `KeybindRegistry.IsUseGesture`, so a consumer can ignore a double sneak or sprint without
   ignoring a bound key pressed in that stance.
 - 6.8.0 adds the shared ability strip and spare equipment key from the 14.x 6.6.0 below.

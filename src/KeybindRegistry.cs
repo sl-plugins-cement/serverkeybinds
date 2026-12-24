@@ -177,6 +177,11 @@ public static partial class KeybindRegistry
     private static readonly Dictionary<int, KeybindBlock> Blocks = new();
     private static readonly Dictionary<int, ActiveBinding> ActiveBindings = new();
     private static readonly Dictionary<int, ActiveValueSetting> ActiveValueSettings = new();
+
+    // The 15.0 beta client has no settings tab. It answers a slider it never drew with zero instead of the default.
+    // A client with the tab sends a status report right after its values, so a doubtful zero waits for that report.
+    private static readonly HashSet<ReferenceHub> HasTab = new();
+    private static readonly Dictionary<ReferenceHub, Dictionary<int, ServerSpecificSettingBase>> HeldValues = new();
     private static readonly Dictionary<string, HashSet<int>> Pressed = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -1045,6 +1050,7 @@ public static partial class KeybindRegistry
         _previousJoinFilter = ServerSpecificSettingsSync.SendOnJoinFilter;
         ServerSpecificSettingsSync.SendOnJoinFilter = SuppressNativeJoinSend;
         ServerSpecificSettingsSync.ServerOnSettingValueReceived += OnSettingValueReceived;
+        ServerSpecificSettingsSync.ServerOnStatusReceived += OnStatusReceived;
         PlayerRoleManager.OnRoleChanged += OnRoleChanged;
         RoundRestart.OnRestartTriggered += OnRoundRestart;
         ReferenceHub.OnPlayerRemoved += OnPlayerRemoved;
@@ -1083,6 +1089,9 @@ public static partial class KeybindRegistry
         }
         _previousJoinFilter = null;
         ServerSpecificSettingsSync.ServerOnSettingValueReceived -= OnSettingValueReceived;
+        ServerSpecificSettingsSync.ServerOnStatusReceived -= OnStatusReceived;
+        HasTab.Clear();
+        HeldValues.Clear();
         PlayerRoleManager.OnRoleChanged -= OnRoleChanged;
         RoundRestart.OnRestartTriggered -= OnRoundRestart;
         ReferenceHub.OnPlayerRemoved -= OnPlayerRemoved;
@@ -1126,6 +1135,8 @@ public static partial class KeybindRegistry
             return;
         }
 
+        HasTab.Remove(hub);
+        HeldValues.Remove(hub);
         string userId = UserIdOf(hub);
         if (!string.IsNullOrWhiteSpace(userId))
         {
@@ -1137,10 +1148,24 @@ public static partial class KeybindRegistry
         }
     }
 
+    private static void OnStatusReceived(ReferenceHub hub, SSSUserStatusReport status)
+    {
+        if (!HasTab.Add(hub) || !HeldValues.TryGetValue(hub, out var held)) return;
+        HeldValues.Remove(hub);
+        foreach (var setting in held.Values) OnSettingValueReceived(hub, setting);
+    }
+
     private static void OnSettingValueReceived(ReferenceHub hub, ServerSpecificSettingBase setting)
     {
         if (ActiveValueSettings.TryGetValue(setting.SettingId, out ActiveValueSetting activeValue))
         {
+            if (!HasTab.Contains(hub) && activeValue.Setting.MayBeUndrawn(setting))
+            {
+                if (!HeldValues.TryGetValue(hub, out var held)) HeldValues[hub] = held = new Dictionary<int, ServerSpecificSettingBase>();
+                held[setting.SettingId] = setting;
+                return;
+            }
+
             Player? valuePlayer = Player.Get(hub);
             if (valuePlayer == null || !activeValue.Block.IsVisibleTo(valuePlayer))
             {
