@@ -125,7 +125,7 @@ public static class SssIdBlocks
     public const int FpcPerf = 1250000;
 
     /// <summary>StaffSuite vote keys: yes / option 1 and no / option 2.</summary>
-    public const int StaffSuiteVotes = 1260000;
+    public const int StaffSuiteVotes = 1280000;
 
     // --- The registry's own reserved block ---
 
