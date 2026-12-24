@@ -408,6 +408,7 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
   of two entries with one default, gets a free letter (J, K, L, H, U, Y). Native defaults remain unchanged. Consumers use
   `KeybindRegistry.TryGetConsoleCommand(player, settingId, out command)` for visible command text
   and `KeybindRegistry.UsesConsoleControls(player)` for console-specific instructions.
+  `KeybindRegistry.IsUseGesture` is true while a press made by a double sneak or sprint is dispatched.
   `KeyCode.None` suggestions print `<按键>`.
 - **`.kb <name> [tap|toggle]`** is one key press. Names: `p`, `s`, `1`-`3` and `m` for the shared
   ability keys (主要使用, 次要使用, 技能 1-3, 技能修饰键), the absolute setting id for every other key.

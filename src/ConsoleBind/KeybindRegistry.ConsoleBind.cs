@@ -14,6 +14,10 @@ public static partial class KeybindRegistry
         ConsoleBindFallback.Available && player?.ReferenceHub != null &&
         ServerSpecificSettingsSync.GetUserVersion(player.ReferenceHub) == 0;
 
+    /// <summary>True only while a press made by sneaking or sprinting twice is handed out. A key bound to <c>.kb</c>
+    /// and a coin click are deliberate and never count, whatever the player's stance is.</summary>
+    public static bool IsUseGesture { get; internal set; }
+
     /// <summary>Tap the shared use key for an ability coin. The owning plugin validates
     /// the serial and cancels the native flip before calling this.</summary>
     public static bool TryTapAbilityCoin(Player player)
