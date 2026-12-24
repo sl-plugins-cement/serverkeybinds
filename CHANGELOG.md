@@ -6,8 +6,9 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
-- 6.10.1: a slider that the client never drew no longer reports zero. Every 15.0 beta client did this for the music
-  volume, which silenced all plugin music for it.
+- 6.10.1: a slider's zero is held until the client reports its settings status. The 15.0 beta client has no settings tab,
+  never reports a status and answers zero for sliders it did not draw, which silenced all plugin music for it. A saved
+  zero from a client with the tab still arrives.
 - 6.10.0: PlayerUI shows the "use .binds" notice, through the new `ConsoleBindNotice.Show`. HsmAdapter is no longer used.
 - 6.9.0 adds `KeybindRegistry.IsUseGesture`, so a consumer can ignore a double sneak or sprint without
   ignoring a bound key pressed in that stance.
