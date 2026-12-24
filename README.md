@@ -98,6 +98,7 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1240000 | `GlobalMusicTower` | Global Music Player staff controls (1240001–1240009) |
 | 1250000 | `FpcPerf` | FpcPerf per-player switches for its client relief limits |
 | 1260000 | `EmoteSystem` | EmoteSystem emote wheel, standing face and wheel slots (1230000 on 14.x) |
+| 1270000 | `ChaosRally` | Chaos Rally car reset key (15.0) |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
 | 24000 | `GlobalMusic` | shared plugin music (24001 mute, 24002 volume) |

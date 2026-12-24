@@ -133,6 +133,9 @@ public static class SssIdBlocks
     /// </summary>
     public const int EmoteSystem = 1260000;
 
+    /// <summary>Chaos Rally car reset key (15.0).</summary>
+    public const int ChaosRally = 1270000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>
