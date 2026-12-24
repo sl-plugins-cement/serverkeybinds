@@ -890,6 +890,9 @@ public sealed class KeybindBlock
         {
             if (setting is SSSliderSetting slider)
             {
+                // A client that never drew the slider, like every 15.0 beta client without the settings panel, reports
+                // zero instead of the default. A player's own choice always arrives once while dragging.
+                if (!slider.SyncDragging && slider.SyncFloatValue == 0f && _defaultValue != 0f) return;
                 _onChanged(player, Mathf.Clamp(slider.SyncFloatValue, _min, _max));
             }
         }

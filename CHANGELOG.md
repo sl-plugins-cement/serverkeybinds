@@ -6,6 +6,8 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.9.1: a slider that the client never drew no longer reports zero. Every 15.0 beta client did this for the music
+  volume, which silenced all plugin music for it.
 - 6.9.0 adds `KeybindRegistry.IsUseGesture`, so a consumer can ignore a double sneak or sprint without
   ignoring a bound key pressed in that stance.
 - 6.8.0 adds the shared ability strip and spare equipment key from the 14.x 6.6.0 below.
