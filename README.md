@@ -98,6 +98,7 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1240000 | `GlobalMusicTower` | Global Music Player admin tower panel (staff only) |
 | 1241000 | `GlobalMusicWalkman` | Global Music Player walkman keys (only for players who have held one) |
 | 1250000 | `FpcPerf` | FpcPerf per-player switches for its client relief limits |
+| 1280000 | `StaffSuiteVotes` | StaffSuite vote keys |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
 | 24000 | `GlobalMusic` | shared plugin music (24001 mute, 24002 volume) |

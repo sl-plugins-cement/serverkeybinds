@@ -127,6 +127,9 @@ public static class SssIdBlocks
     /// <summary>FpcPerf per-player switches for its client relief limits (gunshot sounds, bullet impacts).</summary>
     public const int FpcPerf = 1250000;
 
+    /// <summary>StaffSuite vote keys: yes / option 1 and no / option 2.</summary>
+    public const int StaffSuiteVotes = 1280000;
+
     // --- The registry's own reserved block ---
 
     /// <summary>
