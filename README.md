@@ -422,12 +422,11 @@ native client console instead. Remove `src/ConsoleBind`, its two hooks in `Keybi
   press, then release 0.15 s later. `tap`/`toggle` overrides the choice. The registry's own releases
   (role change, death, rebuild) still apply.
 - **Reminder.** A player whose client has not reported a settings version (0) and who has at least
-  one visible keybind gets one console line and a bottom-region HsmAdapter notice pointing at
+  one visible keybind gets one console line and a notice at the bottom of the screen pointing at
   `.binds`; the server log records it. It is sent 20 s after joining and again after every round
   start (checked after 12 s of play and, for living players, 16 s in their current role), at most
-  once per round. The player's first accepted `.kb` ends it until the server restarts. The notice
-  needs HsmAdapter at build time (`-p:HsmAdapterProject=`; without it only the console line is sent)
-  and at runtime.
+  once per round. The player's first accepted `.kb` ends it until the server restarts. PlayerUI
+  shows the notice through `ConsoleBindNotice.Show`; without it only the console line is sent.
 - **Switch.** `console_bind_fallback: false` in `LabAPI/configs/<port>/ServerKeybinds/config.yml`
   turns it off (default on). `keybinds foreign` keeps the key when it rewrites that file.
 
