@@ -6,6 +6,7 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## Unreleased (port-15)
 
+- 6.10.0: PlayerUI shows the "use .binds" notice, through the new `ConsoleBindNotice.Show`. HsmAdapter is no longer used.
 - 6.9.0 adds `KeybindRegistry.IsUseGesture`, so a consumer can ignore a double sneak or sprint without
   ignoring a bound key pressed in that stance.
 - 6.8.0 adds the shared ability strip and spare equipment key from the 14.x 6.6.0 below.

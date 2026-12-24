@@ -99,7 +99,6 @@ internal static class ConsoleBindFallback
         BoundUsers.Clear();
         RemindedThisRound.Clear();
         PendingChecks.Clear();
-        ConsoleBindHint.Dispose();
     }
 
     /// <summary>
@@ -354,11 +353,11 @@ internal static class ConsoleBindFallback
         string shown;
         try
         {
-            shown = ConsoleBindHint.TryShow(player) ? "hint shown" : "hint unavailable";
+            shown = ConsoleBindNotice.TryShow(player) ? "hint shown" : "hint unavailable";
         }
         catch (Exception exception)
         {
-            // HsmAdapter missing at runtime (or built without it): the console line above still went out.
+            // The console line above still went out.
             shown = $"hint unavailable ({exception.GetType().Name})";
         }
 
