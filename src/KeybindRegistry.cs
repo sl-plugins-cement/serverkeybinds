@@ -324,6 +324,12 @@ public static class KeybindRegistry
         }
     }
 
+    // The client draws every group header in one style, so a category and the group under it look alike.
+    // Categories are larger and in the menu's orange; groups are smaller and grey.
+    private static string CategoryTitle(string label) => $"<size=125%><b><color=#FF9A2E>{label}</color></b></size>";
+
+    internal static string GroupTitle(string label) => $"<size=85%><color=#C4CCD2>{label}</color></size>";
+
     private static string CategoryLabel(SettingsCategory category)
     {
         bool english = string.Equals(Language, "en", StringComparison.OrdinalIgnoreCase);
@@ -358,7 +364,7 @@ public static class KeybindRegistry
                 int headerId = SssIdBlocks.CategoryHeaderId(block.Category);
                 if (!Yielded.ContainsKey(headerId))
                 {
-                    yield return new SSGroupHeader(headerId, CategoryLabel(block.Category));
+                    yield return new SSGroupHeader(headerId, CategoryTitle(CategoryLabel(block.Category)));
                 }
             }
 

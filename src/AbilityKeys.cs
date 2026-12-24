@@ -137,8 +137,8 @@ public static class AbilityKeys
             .Header("技能按键")
             .AddTextArea(
                 HelpLocal,
-                "<size=21><color=#EAF6FF>这些键对所有角色通用，当前角色决定每个键的作用（SCP 技能、增援部队能力卡等），只需绑定一次。</color>\n" +
-                "<color=#FFCB6B>显示 KEY NOT ASSIGNED 就是还没绑定：点一下建议按键即可采纳。</color></size>")
+                "<size=19><color=#AEB8BF>所有角色共用，只需绑定一次。</color>" +
+                "<color=#FFCB6B>显示 KEY NOT ASSIGNED 时，点一下建议按键即可绑定。</color></size>")
             .Add(PrimaryLocal, "主要使用", KeyCode.Mouse0,
                 "使用当前角色的主要技能，或手中特殊装备的主要动作。",
                 player => Down(player, AbilityKey.PrimaryUse), player => Up(player, AbilityKey.PrimaryUse))

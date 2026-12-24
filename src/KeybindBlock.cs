@@ -442,7 +442,7 @@ public sealed class KeybindBlock
             // reducedPadding: the registry always emits a category header immediately above this one, so a
             // block header is a SUB-heading now. Full padding under a category title reads as a gap, and the
             // native SSPagesExample uses the same flag for exactly this "subcategory" case.
-            yield return new SSGroupHeader(BaseId + header.Local, header.Name, reducedPadding: true);
+            yield return new SSGroupHeader(BaseId + header.Local, KeybindRegistry.GroupTitle(header.Name), reducedPadding: true);
         }
 
         foreach (TextEntry text in Texts)

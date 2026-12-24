@@ -6,6 +6,8 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## 6.6.0 - Unreleased
 
+- Category titles are larger and orange, group titles smaller and grey, so the two levels read apart.
+- Shorten the ability key help to one line.
 - Share one ability strip across role and held-item providers. Fixed inputs keep their handlers.
 - Retire ability local 12 to protect saved proximity-voice bindings.
 - Reserve ability local 13 for the spare equipment key, suggested Y. It appears while a held-item
