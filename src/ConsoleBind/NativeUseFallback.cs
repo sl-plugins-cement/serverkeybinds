@@ -64,7 +64,15 @@ internal static class NativeUseFallback
         if (next == 0 || !player.IsAlive || !KeybindRegistry.UsesConsoleControls(player) ||
             !gesture.DoubleTap(next, Time.realtimeSinceStartup) || KeybindRegistry.IsLatched(player, next)) return;
         ConsoleBindFallback.CancelPendingRelease(player, next);
-        if (KeybindRegistry.InjectKeyEdge(player, next, true)) gesture.Held = next;
+        KeybindRegistry.IsUseGesture = true;
+        try
+        {
+            if (KeybindRegistry.InjectKeyEdge(player, next, true)) gesture.Held = next;
+        }
+        finally
+        {
+            KeybindRegistry.IsUseGesture = false;
+        }
     }
 
     internal static void TakeOver(Player player, int id)
