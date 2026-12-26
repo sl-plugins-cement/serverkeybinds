@@ -55,3 +55,11 @@ namespace ServerKeybinds
         public void Disable() { if (KeybindRegistry.Active == this) KeybindRegistry.Active = null; Active = false; }
     }
 }
+
+namespace LabApi.Features.Console
+{
+    public static class Logger
+    {
+        public static void Warn(object message) => System.Console.WriteLine(message);
+    }
+}

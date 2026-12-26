@@ -13,6 +13,8 @@ frozen at 6 as a diagnostic since 6.1.0.
 - Reserve ability local 13 for the spare equipment key, suggested Y. It appears while a held-item
   provider is registered and handles an action when both of the first two slots are occupied.
 - Discard stale item presses before a newly available role handler can act on them.
+- Save music mute and volume choices in the background. Dragging the volume slider used to stop the server
+  for every step until the disk had written the file.
 
 ## 6.5.1 - 2026-10-05
 

@@ -5,6 +5,7 @@ using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using LabApi.Loader.Features.Paths;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace ServerKeybinds;
 
@@ -42,7 +43,8 @@ public static class PluginMusicPreferences
             string directory = Path.Combine(PathManager.Configs.FullName, Server.Port.ToString(), "ServerKeybinds");
             _store = new MusicPreferenceStore(
                 Path.Combine(directory, "plugin_music_muted.txt"),
-                Path.Combine(directory, "plugin_music_volume.txt"));
+                Path.Combine(directory, "plugin_music_volume.txt"),
+                (path, ex) => Logger.Warn($"[ServerKeybinds] Could not save {path}: {ex.Message}"));
             bool english = string.Equals(KeybindRegistry.Language, "en", StringComparison.OrdinalIgnoreCase);
             var block = KeybindRegistry.ClaimBlock(SssIdBlocks.GlobalMusic, "Plugin Music")
                 .InCategory(SettingsCategory.Announcements)
@@ -135,6 +137,7 @@ public static class PluginMusicPreferences
             PlayerEvents.Left -= OnLeft;
             ClientMuteChoices.Clear();
             ClientVolumeChoices.Clear();
+            _store?.Finish();
         }
     }
 }

@@ -82,14 +82,16 @@ try
 
     string storePath = Path.Combine(root, "isolated", "muted.txt");
     string volumePath = Path.Combine(root, "isolated", "volume.txt");
-    var store = new MusicPreferenceStore(storePath, volumePath);
+    var failures = new List<string>();
+    var store = new MusicPreferenceStore(storePath, volumePath, (path, _) => { lock (failures) failures.Add(path); });
     store.SetMuted("alice@steam", true);
     store.SetMuted("bob@steam", true);
     store.SetMuted("alice@steam", false);
     store.SetVolumePercent("alice@steam", 30);
     store.SetVolumePercent("bob@steam", 10);
     store.SetVolumePercent("bob@steam", 100);
-    var restored = new MusicPreferenceStore(storePath, volumePath);
+    Check(store.Finish(), "background saves finish");
+    var restored = new MusicPreferenceStore(storePath, volumePath, (_, _) => { });
     Check(!restored.IsMuted("alice@steam") && restored.IsMuted("bob@steam"), "atomic replacement persists mute and unmute independently");
     Check(restored.VolumePercent("alice@steam") == 30 && restored.VolumePercent("bob@steam") == 100, "volume percents persist and the default is dropped from disk");
     bool tabRejected = false;
@@ -100,10 +102,16 @@ try
     Check(rejected, "invalid identity cannot inject a stored record");
     using (File.Open(storePath, FileMode.Open, FileAccess.Read, FileShare.None))
     {
-        bool failed = false;
-        try { store.SetMuted("charlie@steam", true); } catch (IOException) { failed = true; }
-        Check(failed && !store.IsMuted("charlie@steam"), "failed persistence does not claim a saved choice");
+        store.SetMuted("charlie@steam", true);
+        Check(store.Finish() && failures.SequenceEqual(new[] { storePath }) && store.IsMuted("charlie@steam"),
+            "a failed save is reported and the choice still applies");
     }
+    store.SetMuted("dora@steam", true);
+    for (int percent = 0; percent < 100; percent++) store.SetVolumePercent("dora@steam", percent);
+    Check(store.Finish(), "a dragged slider finishes saving");
+    restored = new MusicPreferenceStore(storePath, volumePath, (_, _) => { });
+    Check(restored.IsMuted("charlie@steam") && restored.IsMuted("dora@steam") && restored.VolumePercent("dora@steam") == 99,
+        "the next save includes the choice that failed, and the last slider step is the saved one");
     Check(!Directory.EnumerateFiles(root, "*.tmp", SearchOption.AllDirectories).Any(), "atomic writes clean up temporary files");
     Console.WriteLine($"PASS {checks} checks");
 }

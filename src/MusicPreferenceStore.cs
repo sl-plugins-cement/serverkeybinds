@@ -4,12 +4,16 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ServerKeybinds;
 
 /// <summary>
-/// Port-local durable music preferences: an opt-out set and a per-player volume percent. Reads never
-/// touch the disk; every write replaces the whole file atomically and only updates memory on success.
+/// Port-local durable music preferences: an opt-out set and a per-player volume percent. A choice applies
+/// at once and is saved in the background, because a flushed write can hold its thread for over a second
+/// while the disk catches up. Each save replaces the whole file atomically. A failed save is reported and
+/// the choice is saved with the next one.
 /// </summary>
 internal sealed class MusicPreferenceStore
 {
@@ -20,9 +24,12 @@ internal sealed class MusicPreferenceStore
     private readonly object _gate = new();
     private readonly HashSet<string> _muted;
     private readonly Dictionary<string, int> _volumes;
+    private readonly Action<string, Exception> _saveFailed;
+    private bool _saveMuted, _saveVolumes, _saving;
 
-    public MusicPreferenceStore(string mutedPath, string volumePath)
+    public MusicPreferenceStore(string mutedPath, string volumePath, Action<string, Exception> saveFailed)
     {
+        _saveFailed = saveFailed;
         _mutedPath = mutedPath;
         _volumePath = volumePath;
         _muted = new HashSet<string>(ReadLines(mutedPath).Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
@@ -54,12 +61,9 @@ internal sealed class MusicPreferenceStore
         ValidateUserId(userId);
         lock (_gate)
         {
-            if (_muted.Contains(userId) == muted) return;
-            var next = new HashSet<string>(_muted, StringComparer.Ordinal);
-            if (muted) next.Add(userId); else next.Remove(userId);
-            WriteAtomic(_mutedPath, next.OrderBy(x => x, StringComparer.Ordinal));
-            _muted.Clear();
-            _muted.UnionWith(next);
+            if (!(muted ? _muted.Add(userId) : _muted.Remove(userId))) return;
+            _saveMuted = true;
+            SaveInBackground();
         }
     }
 
@@ -71,12 +75,68 @@ internal sealed class MusicPreferenceStore
         lock (_gate)
         {
             if (VolumePercentUnlocked(userId) == percent) return;
-            var next = new Dictionary<string, int>(_volumes, StringComparer.Ordinal);
-            if (percent == DefaultVolumePercent) next.Remove(userId); else next[userId] = percent;
-            WriteAtomic(_volumePath, next.OrderBy(x => x.Key, StringComparer.Ordinal)
-                .Select(x => x.Key + "\t" + x.Value.ToString(CultureInfo.InvariantCulture)));
-            _volumes.Clear();
-            foreach (var pair in next) _volumes[pair.Key] = pair.Value;
+            if (percent == DefaultVolumePercent) _volumes.Remove(userId); else _volumes[userId] = percent;
+            _saveVolumes = true;
+            SaveInBackground();
+        }
+    }
+
+    /// <summary>Waits until every choice made so far has been written, for five seconds at most.</summary>
+    public bool Finish()
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+        lock (_gate)
+        {
+            while (_saving)
+            {
+                TimeSpan left = deadline - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero) return false;
+                Monitor.Wait(_gate, left);
+            }
+        }
+
+        return true;
+    }
+
+    // Under the lock. While one save runs, further choices only mark their file, so a dragged slider is not one write per step.
+    private void SaveInBackground()
+    {
+        if (_saving) return;
+        _saving = true;
+        Task.Run(SaveMarked);
+    }
+
+    private void SaveMarked()
+    {
+        while (true)
+        {
+            string path;
+            string[] lines;
+            lock (_gate)
+            {
+                if (_saveMuted)
+                {
+                    _saveMuted = false;
+                    path = _mutedPath;
+                    lines = _muted.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                }
+                else if (_saveVolumes)
+                {
+                    _saveVolumes = false;
+                    path = _volumePath;
+                    lines = _volumes.OrderBy(x => x.Key, StringComparer.Ordinal)
+                        .Select(x => x.Key + "\t" + x.Value.ToString(CultureInfo.InvariantCulture)).ToArray();
+                }
+                else
+                {
+                    _saving = false;
+                    Monitor.PulseAll(_gate);
+                    return;
+                }
+            }
+
+            try { WriteAtomic(path, lines); }
+            catch (Exception ex) { _saveFailed(path, ex); }
         }
     }
 
