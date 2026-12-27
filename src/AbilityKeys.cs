@@ -190,18 +190,21 @@ public static class AbilityKeys
     {
         if (player == null) return;
         OnEquipmentUp(player);
-        if (PressEquipment(player, urgentOnly: true) || AbilityStrip.OnEquipmentKey(player)) return;
-        PressEquipment(player, urgentOnly: false);
+        // A press reaches each consumer at most once, so one that declined it here is not asked again below.
+        var asked = new List<Lease>();
+        if (PressEquipment(player, asked, urgentOnly: true) || AbilityStrip.OnEquipmentKey(player)) return;
+        PressEquipment(player, asked, urgentOnly: false);
     }
 
-    private static bool PressEquipment(Player player, bool urgentOnly)
+    private static bool PressEquipment(Player player, List<Lease> asked, bool urgentOnly)
     {
         foreach (Lease lease in Leases.ToArray())
         {
-            if (lease.Extras.Worn is not { } worn) continue;
+            if (lease.Extras.Worn is not { } worn || asked.Contains(lease)) continue;
             try
             {
                 if (urgentOnly && !worn.NeedsNow(player)) continue;
+                asked.Add(lease);
                 if (!worn.OnDown(player)) continue;
             }
             catch (Exception exception)
@@ -410,6 +413,7 @@ public static class AbilityKeys
             // Entries cannot be removed from a live block, so a departing consumer's extras need a rebuild.
             _block?.Disable();
             _block = null;
+            _equipmentKeyBlock = null;
         }
 
         if (Leases.Count == 0)

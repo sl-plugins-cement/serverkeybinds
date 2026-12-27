@@ -97,20 +97,20 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1230000 | `EmoteSystem` | EmoteSystem emote wheel, standing face and wheel slots |
 | 1240000 | `GlobalMusicTower` | Global Music Player admin tower panel (staff only) |
 | 1241000 | `GlobalMusicWalkman` | Global Music Player walkman keys (only for players who have held one) |
-| 1250000 | `FpcPerf` | FpcPerf per-player switches for its client relief limits |
+| 1250000 | `FpcPerf` | FpcPerf setting for its client relief limits, at local 3 + 10 per revision |
 | 1280000 | `StaffSuiteVotes` | StaffSuite vote keys |
 | 1290000 | `TankController` | Tank controls for RA staff and anyone while a tank exists |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
 | 24000 | `GlobalMusic` | shared music volume (24003; 24001 mute and 24002 volume are retired) |
-| 25000 | `MvpSystem` | MvpSystem music toggle at local 1 |
+| 25000 | `MvpSystem` | MvpSystem clip picker at local 2; local 1 (mute) is retired |
 | 26000 | `EffectDisplay` | reserved; the plugin still uses 2030/2031 |
 | 27000 | `NewPlayerGuide` | single opt-out toggle defined by SB_WelcomeMessage, read by reinforcements-system |
 | 28000 | `ProjectMer` | tool-gun schematic selector |
 | 29000 | `AdditionalNameTags` | prefix toggle, custom name text and mode |
 | 30000 | `PlayerBadge` | badge picker at local 1 |
 | 31000 | `SecretLabNAudioDemo` | SecretLabNAudio.Demo grab-slider keybind at local 1 |
-| 530000 | `CustomizableUi` | CustomizableUIMeow HUD toggles; keeps its historical ids as locals 210+ |
+| 530000 | `CustomizableUi` | CustomizableUIMeow HUD setting at local 230; locals 210-222 are retired |
 
 A retired block stays reserved and is never claimed again: the client keeps a player's saved keys
 under the old ids, so a reused id would inherit them.
@@ -458,7 +458,7 @@ packet recipient filtering) and
 
 **条目类型。** `Header`（分组标题，作为分类标题下的子标题显示）；`AddTextArea`（只读说明，显示在标题下、按键上，客户端不回传）；`Add`（按键：上升沿/下降沿回调；默认键只是 `SuggestedKey` 建议，玩家必须自行采纳，请用说明文本告知；按 UserId 锁存，角色变化、重建与回合重启会先派发释放再清除锁存）；`AddDropdown`（回传经校验的索引）；`AddTwoButtons`（原生开关，选中 B 时回调 `true`；另有按玩家决定初始位置的重载，客户端在获取时也会回报值，请与 `DefaultTwoButtonsFor` 返回的已发送默认值比较；PlayerPrefs 键包含类型码，把下拉改为双按钮会重置玩家已保存的选择）；`AddSlider`（回传裁剪后的值）；`AddButton`（每次点击或完成长按触发一次，无存储值，获取时不触发）；`AddPlaintext`（文本框，获取时同样回报已保存文本或空串）；`AddNative`（兜底：工厂函数收到绝对 ID 与个性化发送的接收者，必须用该 ID 构造条目，回调收到原始响应，注册表只做可见性过滤，不做锁存）。
 
-**分类与顺序。** 区块按（分类、`Order`、基址）排序；每个分类只生成一个 `SSGroupHeader`，ID 为 `RegistryHeaders + (int)category`，对某玩家全部不可见的分类不发送标题。分类：`Gameplay`(0)、`Display`(10)、`Announcements`(20)、`Tools`(30)、`Other`(100，未调用 `InCategory` 的默认归属)。`Order` 负值可置顶（共享能力按键为 `-1000`）。分类与顺序仅影响展示，不改变任何 ID。注册表条目排在外部条目之前，外部条目保持其相对顺序。分类标题语言由 `KeybindRegistry.Language` 决定（空或 `cn` 为中文，`en` 为英文），全局唯一，后写者生效。
+**分类与顺序。** 区块按（分类、`Order`、基址）排序；每个分类只生成一个 `SSGroupHeader`，ID 为 `RegistryHeaders + (int)category`，对某玩家全部不可见的分类不发送标题。分类：`Abilities`(-10，仅共享能力按键)、`Gameplay`(0)、`Communication`(5)、`Display`(10)、`Sound`(15)、`Announcements`(20)、`Tools`(30)、`Other`(100，未调用 `InCategory` 的默认归属)。`Abilities` 为负，其标题 ID 为 23990。分类与顺序仅影响展示，不改变任何 ID。注册表条目排在外部条目之前，外部条目保持其相对顺序。分类标题语言由 `KeybindRegistry.Language` 决定（空或 `cn` 为中文，`en` 为英文），全局唯一，后写者生效。
 
 **可见性。** `VisibleTo` 限制整个区块：不可见玩家收不到条目，其回传被丢弃；按键进入锁存前先检查可见性；已接受的按下即使随后因角色变化不可见仍会收到释放。可见性只是展示，回调仍须检查物品、角色、冷却与权限。
 

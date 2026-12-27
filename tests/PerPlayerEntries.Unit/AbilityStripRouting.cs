@@ -104,12 +104,12 @@ internal static class AbilityStripRouting
     {
         var player = new Player();
         bool worn = true, airborne = false, holding = true;
-        int casts = 0, boosts = 0, releases = 0;
+        int casts = 0, boosts = 0, releases = 0, asked = 0;
         using var item = AbilityStrip.RegisterHeldItem("item", new Display(),
             _ => holding ? new HeldAbility(new("item")) : null, _ => casts++);
         using var fixedKeys = AbilityStrip.Register("fixed", new Display(), (_, layout) => { layout.Reserve(0); layout.Reserve(1); });
         using (AbilityKeys.Acquire("jetpack", (_, _, _) => false, extras: x => x.UseEquipmentKey(
-            _ => worn && airborne, _ => { if (worn) boosts++; return worn; }, _ => releases++)))
+            _ => airborne, _ => { asked++; if (worn) boosts++; return worn; }, _ => releases++)))
         {
             item.Track(player);
             void Press()
@@ -132,6 +132,10 @@ internal static class AbilityStripRouting
             worn = false;
             Press();
             if ((casts, boosts, releases) != (1, 2, 2)) throw new Exception("A player without equipment triggered something");
+            airborne = true;
+            asked = 0;
+            Press();
+            if (asked != 1 || releases != 2) throw new Exception("Equipment that declined a press was asked again");
         }
 
         if (!KeybindRegistry.Live.Settings.ContainsKey(Base + Equipment)) throw new Exception("The item lost its key with the jetpack's lease");

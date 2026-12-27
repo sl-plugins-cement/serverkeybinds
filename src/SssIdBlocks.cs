@@ -154,7 +154,7 @@ public static class SssIdBlocks
     /// <summary>Shared plugin music volume (24003). 24001 (mute) and 24002 (volume) are retired.</summary>
     public const int GlobalMusic = 24000;
 
-    /// <summary>MvpSystem music toggle (local 1; was the bare id 300 before it registered here).</summary>
+    /// <summary>MvpSystem clip picker (local 2). Local 1, its mute toggle, is retired.</summary>
     public const int MvpSystem = 25000;
 
     /// <summary>EffectDisplay time-effect toggle (currently 2030/2031; re-home here when migrated).</summary>
@@ -180,8 +180,7 @@ public static class SssIdBlocks
     public const int SecretLabNAudioDemo = 31000;
 
     /// <summary>
-    /// CustomizableUIMeow HUD toggles. The plugin keeps its historical ids (530210 header, toggles above it)
-    /// as locals 210+ inside this block, so players' saved HUD choices survive the move to the registry.
+    /// CustomizableUIMeow HUD setting (local 230). Locals 210-222, one toggle per HUD part, are retired.
     /// </summary>
     public const int CustomizableUi = 530000;
 
