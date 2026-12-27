@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
@@ -42,6 +43,9 @@ public static class AbilityKeys
     public static int FirstSlotId => BlockSettingId(FirstSlotLocal);
     public static int ModifierId => BlockSettingId(ModifierLocal);
 
+    /// <summary>The equipment key's absolute setting id, for a worn item's place on the ability strip.</summary>
+    public static int EquipmentKeyId => BlockSettingId(AbilityStripLayout.SpareLocal);
+
     private const int PrimaryLocal = 1;
     private const int SecondaryLocal = 2;
     private const int FirstSlotLocal = 4;
@@ -53,6 +57,9 @@ public static class AbilityKeys
     private static readonly List<Lease> Leases = new();
     private static readonly Dictionary<(int PlayerId, AbilityKey Key), Lease> Owners = new();
     private static readonly HashSet<int> ModifierHeld = new();
+    private static readonly Dictionary<int, Lease> EquipmentOwners = new();
+    // The block that already has the equipment key.
+    private static KeybindBlock? _equipmentKeyBlock;
     private static KeybindBlock? _block;
     private static int _sequence;
 
@@ -98,6 +105,7 @@ public static class AbilityKeys
         else
         {
             collected.ApplyTo(_block);
+            if (collected.UsesEquipmentKey) EnsureEquipmentKey(_block);
         }
 
         if (keysWorkInGui != null) RequestGuiRefreshForAll();
@@ -131,10 +139,8 @@ public static class AbilityKeys
     private static void BuildBlock()
     {
         KeybindBlock block = KeybindRegistry.ClaimBlock(SssIdBlocks.AbilityKeys, "Ability Keys")
-            .InCategory(SettingsCategory.Gameplay)
-            // Pinned to the top: no role ability works until these keys are bound.
-            .Order(-1000)
-            .Header("技能按键")
+            // First in the menu: no role ability works until these keys are bound.
+            .InCategory(SettingsCategory.Abilities)
             .AddTextArea(
                 HelpLocal,
                 "<size=19><color=#AEB8BF>所有角色共用，只需绑定一次。</color>" +
@@ -161,11 +167,73 @@ public static class AbilityKeys
         foreach (Lease lease in Leases)
         {
             lease.Extras.ApplyTo(block);
+            if (lease.Extras.UsesEquipmentKey) EnsureEquipmentKey(block);
         }
 
         try { block.Enable(); }
         catch { if (block.Active) block.Disable(); throw; }
         _block = block;
+    }
+
+    // One key for whatever special equipment the player holds or wears. It is in the menu while a consumer uses it.
+    private static void EnsureEquipmentKey(KeybindBlock block)
+    {
+        if (ReferenceEquals(_equipmentKeyBlock, block)) return;
+        _equipmentKeyBlock = block;
+        block.Add(AbilityStripLayout.SpareLocal, "装备键", KeyCode.Y,
+            "发动手中或身上特殊装备的能力。穿着喷射背包时，跳跃后在空中按住以推进。", OnEquipmentDown, OnEquipmentUp);
+    }
+
+    // Worn equipment that needs the key right now (a jetpack in the air) comes first, then the held item,
+    // then worn equipment that only prepares (a jetpack still on the ground).
+    private static void OnEquipmentDown(Player player)
+    {
+        if (player == null) return;
+        OnEquipmentUp(player);
+        if (PressEquipment(player, urgentOnly: true) || AbilityStrip.OnEquipmentKey(player)) return;
+        PressEquipment(player, urgentOnly: false);
+    }
+
+    private static bool PressEquipment(Player player, bool urgentOnly)
+    {
+        foreach (Lease lease in Leases.ToArray())
+        {
+            if (lease.Extras.Worn is not { } worn) continue;
+            try
+            {
+                if (urgentOnly && !worn.NeedsNow(player)) continue;
+                if (!worn.OnDown(player)) continue;
+            }
+            catch (Exception exception)
+            {
+                Logger.Warn($"[ServerKeybinds] Equipment key press handler of '{lease.Owner}' threw: {exception.GetBaseException()}");
+                continue;
+            }
+
+            EquipmentOwners[player.PlayerId] = lease;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static void OnEquipmentUp(Player player)
+    {
+        if (player == null || !EquipmentOwners.TryGetValue(player.PlayerId, out var lease)) return;
+        EquipmentOwners.Remove(player.PlayerId);
+        InvokeEquipmentUp(lease, player);
+    }
+
+    private static void InvokeEquipmentUp(Lease lease, Player player)
+    {
+        try
+        {
+            lease.Extras.Worn?.OnUp(player);
+        }
+        catch (Exception exception)
+        {
+            Logger.Warn($"[ServerKeybinds] Equipment key release handler of '{lease.Owner}' threw: {exception.GetBaseException()}");
+        }
     }
 
     private static bool IgnoreInGui(Player? player) => player == null || !KeysWorkInGui(player);
@@ -286,6 +354,7 @@ public static class AbilityKeys
     {
         if (player == null) return;
         ModifierHeld.Remove(player.PlayerId);
+        OnEquipmentUp(player);
         foreach (AbilityKey key in (AbilityKey[])Enum.GetValues(typeof(AbilityKey)))
         {
             Up(player, key);
@@ -301,6 +370,7 @@ public static class AbilityKeys
     private static void OnRoundRestarted()
     {
         Owners.Clear();
+        EquipmentOwners.Clear();
         ModifierHeld.Clear();
     }
 
@@ -308,6 +378,12 @@ public static class AbilityKeys
     // player's own release nor the registry's forced release (rebuild, role change) can reach it.
     private static void SettleReleases(Lease lease)
     {
+        foreach (int playerId in EquipmentOwners.Where(pair => ReferenceEquals(pair.Value, lease)).Select(pair => pair.Key).ToArray())
+        {
+            EquipmentOwners.Remove(playerId);
+            if (Player.Get(playerId) is { } wearer) InvokeEquipmentUp(lease, wearer);
+        }
+
         var owed = new List<(int PlayerId, AbilityKey Key)>();
         foreach (KeyValuePair<(int PlayerId, AbilityKey Key), Lease> pair in Owners)
         {
@@ -343,6 +419,7 @@ public static class AbilityKeys
             PlayerEvents.ChangedRole -= OnChangedRole;
             ServerEvents.RoundRestarted -= OnRoundRestarted;
             Owners.Clear();
+            EquipmentOwners.Clear();
             ModifierHeld.Clear();
             return;
         }
@@ -400,7 +477,44 @@ public sealed class AbilityKeyExtras
 
     internal AbilityKeyExtras(string owner) => _owner = owner;
 
-    internal int Count => _entries.Count;
+    internal int Count => _entries.Count + (UsesEquipmentKey ? 1 : 0);
+
+    internal bool UsesEquipmentKey { get; private set; }
+
+    internal WornEquipment? Worn { get; private set; }
+
+    /// <summary>
+    /// Uses the shared equipment key for something the player wears. <paramref name="onDown"/> returns whether the
+    /// player wears it, and then <paramref name="onUp"/> gets the matching release. An item in hand takes the press
+    /// first unless <paramref name="needsNow"/> holds, such as a jetpack while its wearer is in the air.
+    /// </summary>
+    public AbilityKeyExtras UseEquipmentKey(Func<Player, bool> needsNow, Func<Player, bool> onDown, Action<Player> onUp)
+    {
+        Worn = new WornEquipment(needsNow ?? throw new ArgumentNullException(nameof(needsNow)),
+            onDown ?? throw new ArgumentNullException(nameof(onDown)), onUp ?? throw new ArgumentNullException(nameof(onUp)));
+        return UseEquipmentKey();
+    }
+
+    // The shared strip routes the key to the item in hand itself.
+    internal AbilityKeyExtras UseEquipmentKey()
+    {
+        UsesEquipmentKey = true;
+        return this;
+    }
+
+    internal sealed class WornEquipment
+    {
+        internal WornEquipment(Func<Player, bool> needsNow, Func<Player, bool> onDown, Action<Player> onUp)
+        {
+            NeedsNow = needsNow;
+            OnDown = onDown;
+            OnUp = onUp;
+        }
+
+        internal Func<Player, bool> NeedsNow { get; }
+        internal Func<Player, bool> OnDown { get; }
+        internal Action<Player> OnUp { get; }
+    }
 
     /// <summary>The absolute setting id of <paramref name="local"/> in the shared block.</summary>
     public int SettingId(int local) => AbilityKeys.BlockSettingId(local);
@@ -434,15 +548,6 @@ public sealed class AbilityKeyExtras
                 Logger.Warn($"[ServerKeybinds] Shortcut reservation for '{_owner}' failed: {ex.GetBaseException().Message}");
             }
         }
-    }
-
-    // Only the shared strip can claim its reserved local. Keep it out of the menu
-    // until the first held-item provider acquires the lease.
-    internal void AddEquipmentKey(Action<Player> onPressed)
-    {
-        _locals.Add(AbilityStripLayout.SpareLocal);
-        _entries.Add(block => block.Add(AbilityStripLayout.SpareLocal, "装备备用键", KeyCode.Y,
-            "技能 1 和 2 都占用时，用这个键发动手中装备的技能。", onPressed));
     }
 
     public AbilityKeyExtras AddTextArea(int local, string content)

@@ -143,7 +143,7 @@ public sealed class AbilityStripLayout
     {
         if (id == AbilityKeys.PrimaryUseId) return "[主要使用]";
         if (id == AbilityKeys.SecondaryUseId) return "[次要使用]";
-        if (id == AbilityKeys.BlockSettingId(SpareLocal)) return "[装备备用键]";
+        if (id == AbilityKeys.BlockSettingId(SpareLocal)) return "[装备键]";
         int slot = id - AbilityKeys.FirstSlotId;
         return (uint)slot < AbilityKeys.SlotCount ? $"[技能{slot + 1}]" : "[未绑定]";
     }

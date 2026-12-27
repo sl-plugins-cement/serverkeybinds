@@ -102,7 +102,7 @@ foreign; see [Foreign settings](#foreign-settings).
 | 1290000 | `TankController` | Tank controls for RA staff and anyone while a tank exists |
 | 9100000 | `ScpTiers` | retired; never reuse |
 | 23000 | `RegistryHeaders` | the registry's own category headers; not claimable |
-| 24000 | `GlobalMusic` | shared plugin music (24001 mute, 24002 volume) |
+| 24000 | `GlobalMusic` | shared music volume (24003; 24001 mute and 24002 volume are retired) |
 | 25000 | `MvpSystem` | MvpSystem music toggle at local 1 |
 | 26000 | `EffectDisplay` | reserved; the plugin still uses 2030/2031 |
 | 27000 | `NewPlayerGuide` | single opt-out toggle defined by SB_WelcomeMessage, read by reinforcements-system |
@@ -193,7 +193,7 @@ interest-routed refreshes are described in [docs/per-player-entries.md](docs/per
 set serves every custom SCP and human role, and players bind each key once per server. Native keybinds
 start unassigned, so every extra key is a setup step for new players. The block is
 `SssIdBlocks.AbilityKeys` (1090000; `SssIdBlocks.Reinforcements` is the same value, kept as an alias),
-in `Gameplay` at `Order(-1000)` under the Chinese header "技能按键", with a Chinese help text area at
+in the `Abilities` category, first in the menu under "技能按键", with a Chinese help text area at
 local 9.
 
 | Id | Label | Suggested key |
@@ -202,7 +202,7 @@ local 9.
 | 1090002 | 次要使用 | `Mouse1` |
 | 1090004 / 1090005 / 1090006 | 技能 1 / 技能 2 / 技能 3 | `Z` / `X` / `T` |
 | 1090007 | 技能修饰键（按住） | `LeftControl` |
-| 1090013 | 装备备用键 (when a held item provider is loaded) | `Y` |
+| 1090013 | 装备键 (when a held or worn equipment provider is loaded) | `Y` |
 
 Ids and control types in this block are fixed. The client saves a key as
 `SrvSp_<server>_<typeCode>_<settingId>`, so changing an id or a type discards players' saved
@@ -213,7 +213,7 @@ IDisposable lease = AbilityKeys.Acquire(
     "MyPlugin",
     onDown: (player, key, modifierHeld) => OwnsRole(player) && Handle(player, key, modifierHeld),
     onUp: (player, key) => Release(player, key),     // optional
-    extras: extras => extras.Add(3, "喷射背包推进", KeyCode.B, "按住推进。", OnDown, OnUp),   // optional
+    extras: extras => extras.UseEquipmentKey(IsAirborne, OnDown, OnUp),   // optional
     priority: 0,
     keysWorkInGui: player => player.Role == RoleTypeId.Scp079);   // optional
 // lease.Dispose() in Plugin.Disable
@@ -231,6 +231,10 @@ IDisposable lease = AbilityKeys.Acquire(
   keep its own dedicated controls in the same group at ids it already ships. Locals 0, 1, 2, 4, 5, 6,
   7, 9 and 13 belong to the shared keys. Local 12 is retired. All are rejected, and two consumers
   cannot use the same local.
+- **Equipment key.** `extras.UseEquipmentKey(needsNow, onDown, onUp)` puts something the player wears on the
+  shared 装备键. An item in hand gets the press first, unless `needsNow` is true (a jetpack in the air).
+  `onDown` returns whether the player wears it; `onUp` follows each accepted press and is also settled on role
+  change, death, leave and disposal.
 - **GUI.** `keysWorkInGui` marks players whose role must use the 技能 keys and the modifier while a
   native GUI is open; the SCP-079 camera interface counts as one. Those keys are sent to marked players
   with `preventInteractionOnGui: false` and to everyone else with `true`. While any lease has a
@@ -258,7 +262,7 @@ draws the line per player. Neither plugin needs a reference to the other.
   `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
 - Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or
   `HeldAbility(action, hasControl: false)` for passive ranks. The strip tries skill 1, then skill 2,
-  then the spare at local 13. The suggested third key drops the gun and the
+  then the equipment key at local 13. The suggested third key drops the gun and the
   suggested modifier selects a keycard on stock clients. Neither is allocated to held actions.
   The server sees setting IDs and button edges, while the client resolves physical keys.
   Fire and aim stay native. A blocked cast or cooldown still consumes the assigned press.
@@ -272,20 +276,24 @@ draws the line per player. Neither plugin needs a reference to the other.
 
 Blocks are sorted by `(category, Order, base id)`, so the menu is identical on every server
 regardless of plugin load order. The registry emits **one** `SSGroupHeader` per category that has a
-visible block, at the stable id `SssIdBlocks.RegistryHeaders + (int)category`; a category with no
+visible block, at the stable id `SssIdBlocks.CategoryHeaderId(category)`; a category with no
 visible block emits no header for that player. `InCategory` rejects a value that is not in
 `SssIdBlocks.AllCategories`.
 
 | Order | `SettingsCategory` | For |
 | --- | --- | --- |
-| 0 | `Gameplay` | ability keybinds and anything that changes what the player can do |
+| -10 | `Abilities` | the shared ability keys only |
+| 0 | `Gameplay` | other keybinds and anything that changes what the player can do |
+| 5 | `Communication` | voice and vote keys |
 | 10 | `Display` | HUD, nametag and other presentation toggles |
-| 20 | `Announcements` | opt-in/opt-out switches for notices, music and guidance |
+| 15 | `Sound` | music volume and music choices |
+| 20 | `Announcements` | opt-in/opt-out switches for notices and guidance |
 | 30 | `Tools` | staff/observer/authoring controls, usually with `VisibleTo` |
 | 100 | `Other` | the fallback for a block that never called `InCategory` |
 
 `Order(int)` sorts within a category, lower first, default 0. Use a negative value to pin the
-settings players reach for most to the top; the shared ability keys pin themselves at `-1000`.
+settings players reach for most to the top. Leave out `Header` when the category title already says
+enough: a title above a single entry only makes the menu longer.
 `InCategory` and `Order` are presentational and change no setting id, so re-categorising never
 costs a player a saved value.
 
@@ -387,11 +395,9 @@ players' saved values, because the client stores them by id.
 
 ## Shared plugin music
 
-Players use **Announcements → Plugin music** to control music from ReinforcementsSystem,
-ScriptedWarhead (Omega) and Global Music Player together: a two-button **On / Muted** toggle at
-id **24001** (`PluginMusicPreferences.SettingId`) and a **Plugin music volume** slider (0-100 %) at
-id **24002** (`PluginMusicPreferences.VolumeSettingId`). Both change delivery during playback
-without restarting tracks or changing cinematic/countdown timing. Reinforcement spatial effects and
+Players use the **Sound → Music volume** slider (0-100 %, 0 mutes) at id **24003**
+(`PluginMusicPreferences.VolumeSettingId`) to control music from ReinforcementsSystem, ScriptedWarhead (Omega),
+MvpSystem and Global Music Player together. It changes delivery during playback without restarting tracks or changing cinematic/countdown timing. Reinforcement spatial effects and
 native game audio are unaffected. Omega's custom MP3 is one mixed track, so muting it also mutes
 the speech embedded in that file; its subtitles and native fallback announcement remain.
 
@@ -409,10 +415,10 @@ speaker.ValidPlayers = player => ExistingAudience(player) && PluginMusicPreferen
 **Mute.** Compose `CanReceiveMusic` with the existing audience predicate; never replace audience
 restrictions. Opt-outs are mirrored by UserId to
 `LabAPI/configs/<port>/ServerKeybinds/plugin_music_muted.txt` and read into memory before settings
-arrive; no file reads occur on the audio path. `SetMuted` persists a console choice, but a native
-client-owned toggle cannot be repositioned from the server: the menu may still show its previous
-choice, a duplicate menu response does not undo the console change, and a changed menu choice or
-the client's saved choice on reconnect wins. GMP's `gmpmute`/`gmpunmute` aliases set this same
+arrive; no file reads occur on the audio path. `CanReceiveMusic` is also false at 0 %. `SetMuted` persists a
+console choice, but the server cannot move the client's slider: a duplicate menu response does not undo the
+console change, and a changed slider or the client's saved value on reconnect wins. A client without a saved
+value starts at the server's stored volume, or at 0 % when muted. GMP's `gmpmute`/`gmpunmute` aliases set this same
 preference; use the menu for a lasting client preference and `gmpmute status` for the effective
 state.
 
@@ -460,4 +466,4 @@ packet recipient filtering) and
 
 **诊断。** `KeybindRegistry.Debug` 控制发送与重试日志（原因：`join`、`join-ready-retry`、`join-ack-retry`、`refresh`、`rebuild`、`reconcile`）；`PressTrace` 控制按键路由跟踪。RA 命令 **`keybinds`**（别名 `skb`，需 `ServerConsoleCommands`）：`status <ID|名称>`、`resend <ID|名称>`、`trace on|off`。
 
-**共享插件音乐。** 玩家在 **公告与提示 → 插件音乐** 中统一控制增援系统、Omega 核弹与全服音乐播放器的音乐：**开启 / 静音** 开关（ID 24001）与 **插件音乐音量** 滑块（0–100%，ID 24002）。切换即时生效，不重启曲目，不影响演出、字幕与倒计时；增援空间音效与原生音频不受影响；Omega 的 MP3 为混合音轨，静音会同时屏蔽其中语音，独立字幕与原生备用广播保留。本库拥有该偏好，GMP 只是使用者。使用者启用时 `PluginMusicPreferences.Acquire()`，将 `CanReceiveMusic` 与原有听众条件取交集，停用时先停止销毁音频再释放租约。音量需在服务端应用：Opus 编码前按 `VolumeOf(player)` 缩放音频帧，按相同百分比分组各编码一次并在同一控制器 ID 上分别发送（参考 GMP 的 `PerListenerTransmitter`）；仍用原生单流发送器的使用者全音量播放，静音仍通过 `CanReceiveMusic` 生效。`VolumePercentOf`/`VolumeOf` 可在音频线程调用；`SetMuted`/`SetVolumePercent` 保存控制台选择，`VolumePercentChanged` 在游戏线程触发。偏好按 UserId 镜像到 `LabAPI/configs/<port>/ServerKeybinds/plugin_music_muted.txt` 与 `plugin_music_volume.txt`（100 不保存），音频路径不读文件。原生客户端拥有的开关无法由服务器改变位置：菜单可能仍显示旧选择，重复回传不会撤销控制台修改，而新的菜单选择或重连时客户端保存的选择优先。GMP 的 `gmpmute`/`gmpunmute` 设置同一偏好，`gmpmute status` 查看实际状态。该谓词仅用于音乐，新插件必须主动接入。
+**共享插件音乐。** 玩家在 **声音 → 音乐音量**（0–100%，0% 为静音，ID 24003）中统一控制增援系统、Omega 核弹、MVP 与全服音乐播放器的音乐。切换即时生效，不重启曲目，不影响演出、字幕与倒计时；增援空间音效与原生音频不受影响；Omega 的 MP3 为混合音轨，静音会同时屏蔽其中语音，独立字幕与原生备用广播保留。本库拥有该偏好，GMP 只是使用者。使用者启用时 `PluginMusicPreferences.Acquire()`，将 `CanReceiveMusic` 与原有听众条件取交集，停用时先停止销毁音频再释放租约。音量需在服务端应用：Opus 编码前按 `VolumeOf(player)` 缩放音频帧，按相同百分比分组各编码一次并在同一控制器 ID 上分别发送（参考 GMP 的 `PerListenerTransmitter`）；仍用原生单流发送器的使用者全音量播放，静音仍通过 `CanReceiveMusic` 生效。`VolumePercentOf`/`VolumeOf` 可在音频线程调用；`SetMuted`/`SetVolumePercent` 保存控制台选择，`VolumePercentChanged` 在游戏线程触发。偏好按 UserId 镜像到 `LabAPI/configs/<port>/ServerKeybinds/plugin_music_muted.txt` 与 `plugin_music_volume.txt`（100 不保存），音频路径不读文件。原生客户端拥有的开关无法由服务器改变位置：菜单可能仍显示旧选择，重复回传不会撤销控制台修改，而新的菜单选择或重连时客户端保存的选择优先。GMP 的 `gmpmute`/`gmpunmute` 设置同一偏好，`gmpmute status` 查看实际状态。该谓词仅用于音乐，新插件必须主动接入。

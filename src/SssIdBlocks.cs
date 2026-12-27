@@ -20,13 +20,22 @@ namespace ServerKeybinds;
 /// </summary>
 public enum SettingsCategory
 {
-    /// <summary>Ability keybinds and anything that changes what the player can DO.</summary>
+    /// <summary>The shared ability keys, always first. Only <see cref="ServerKeybinds.AbilityKeys"/> uses it.</summary>
+    Abilities = -10,
+
+    /// <summary>Other keybinds and anything that changes what the player can DO.</summary>
     Gameplay = 0,
+
+    /// <summary>Voice and vote keys.</summary>
+    Communication = 5,
 
     /// <summary>HUD, nametag and other presentation toggles.</summary>
     Display = 10,
 
-    /// <summary>Opt-in/opt-out switches for notices, music and guidance the server pushes at the player.</summary>
+    /// <summary>Music volume and music choices.</summary>
+    Sound = 15,
+
+    /// <summary>Opt-in/opt-out switches for notices and guidance the server pushes at the player.</summary>
     Announcements = 20,
 
     /// <summary>Staff, observer and authoring controls. Usually paired with a <c>VisibleTo</c> filter.</summary>
@@ -142,7 +151,7 @@ public static class SssIdBlocks
 
     // --- Config-driven toggle plugins (documented here so new blocks never land on them) ---
 
-    /// <summary>Shared plugin music preference (24000/24001); retains the former GMP toggle ID and type.</summary>
+    /// <summary>Shared plugin music volume (24003). 24001 (mute) and 24002 (volume) are retired.</summary>
     public const int GlobalMusic = 24000;
 
     /// <summary>MvpSystem music toggle (local 1; was the bare id 300 before it registered here).</summary>
@@ -188,8 +197,11 @@ public static class SssIdBlocks
     /// <summary>Every declared category, in display order. Used to strip stale synthesised headers.</summary>
     public static readonly SettingsCategory[] AllCategories =
     {
+        SettingsCategory.Abilities,
         SettingsCategory.Gameplay,
+        SettingsCategory.Communication,
         SettingsCategory.Display,
+        SettingsCategory.Sound,
         SettingsCategory.Announcements,
         SettingsCategory.Tools,
         SettingsCategory.Other,
@@ -199,7 +211,9 @@ public static class SssIdBlocks
     /// The stable SSS id of the synthesised group header for <paramref name="category"/>, including
     /// <see cref="KeybindRegistry.IdOffset"/>. The constants in this table are unshifted bases.
     /// </summary>
-    public static int CategoryHeaderId(SettingsCategory category) => KeybindRegistry.IdOffset + RegistryHeaders + (int)category;
+    public static int CategoryHeaderId(SettingsCategory category) => KeybindRegistry.IdOffset + RegistryHeaders +
+        // A category shown before Gameplay (0) takes its id from the end of the same reserved block.
+        ((int)category < 0 ? BlockWidth + (int)category : (int)category);
 
     /// <summary>True if <paramref name="settingId"/> falls inside the 1000-wide block at <paramref name="baseId"/>.</summary>
     public static bool Contains(int baseId, int settingId) =>

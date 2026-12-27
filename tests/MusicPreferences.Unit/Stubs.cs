@@ -21,10 +21,24 @@ namespace LabApi.Events.Handlers
         public static void Disconnect(LabApi.Features.Wrappers.Player player) => Left?.Invoke(new(player));
     }
 }
+namespace UserSettings.ServerSpecific
+{
+    public class ServerSpecificSettingBase { }
+    public sealed class SSSliderSetting(int id, string label, float min, float max, float initial, bool integer, string valueFormat, string displayFormat, string hint)
+        : ServerSpecificSettingBase
+    {
+        public int Id => id;
+        public float Min => min;
+        public float Max => max;
+        public float Initial => initial;
+        public float SyncFloatValue { get; set; } = initial;
+    }
+}
 namespace ServerKeybinds
 {
+    using UserSettings.ServerSpecific;
     using LabApi.Features.Wrappers;
-    public enum SettingsCategory { Announcements }
+    public enum SettingsCategory { Sound }
     public static class SssIdBlocks { public const int GlobalMusic = 24000; }
     public static class KeybindRegistry
     {
@@ -35,17 +49,15 @@ namespace ServerKeybinds
     public sealed class KeybindBlock
     {
         public bool Active;
-        public Action<Player, bool> Receive = null!;
-        public Action<Player, float> ReceiveVolume = null!;
-        public Func<Player, bool> Default = null!;
-        public float SliderMin, SliderMax;
+        private Func<int, Player?, ServerSpecificSettingBase> _build = null!;
+        private Action<Player, ServerSpecificSettingBase> _receive = null!;
+        public int Local;
+        public SSSliderSetting Sent(Player? player) => (SSSliderSetting)_build(24000 + Local, player);
+        public void ReceiveVolume(Player player, float value)
+        { var slider = Sent(player); slider.SyncFloatValue = value; _receive(player, slider); }
         public KeybindBlock InCategory(SettingsCategory category) => this;
-        public KeybindBlock Header(string label) => this;
-        public KeybindBlock AddTwoButtons(int id, string label, string a, string b,
-            Func<Player, bool> initial, bool fallback, string hint, Action<Player, bool> changed)
-        { Default = initial; Receive = changed; return this; }
-        public KeybindBlock AddSlider(int id, string label, float min, float max, float initial, bool integer, string valueFormat, string displayFormat, string hint, Action<Player, float> changed)
-        { SliderMin = min; SliderMax = max; ReceiveVolume = changed; return this; }
+        public KeybindBlock AddNative(int local, string label, Func<int, Player?, ServerSpecificSettingBase> build, Action<Player, ServerSpecificSettingBase> receive)
+        { Local = local; _build = build; _receive = receive; return this; }
         public void Enable()
         {
             if (KeybindRegistry.Active != null) throw new InvalidOperationException("Duplicate setting");

@@ -6,6 +6,11 @@ frozen at 6 as a diagnostic since 6.1.0.
 
 ## 6.6.0 - Unreleased
 
+- Menu categories `Abilities` (技能按键, first), `Communication` (语音与投票) and `Sound` (声音); `Display` is now 显示.
+  The shared ability keys and the music volume no longer add a title of their own.
+- One 音乐音量 slider (24003) replaces the mute toggle (24001) and the old slider (24002); 0% mutes. A saved mute
+  or volume carries over from the server's files.
+- 装备键 (1090013, was 装备备用键) also serves worn equipment through `AbilityKeyExtras.UseEquipmentKey`.
 - Category titles are larger and orange, group titles smaller and grey, so the two levels read apart.
 - Shorten the ability key help to one line.
 - Share one ability strip across role and held-item providers. Fixed inputs keep their handlers.

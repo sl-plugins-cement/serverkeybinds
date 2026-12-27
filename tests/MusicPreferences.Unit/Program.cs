@@ -29,17 +29,18 @@ try
     Check(KeybindRegistry.Active == block, "unauthenticated disconnect does not break shared settings");
     var omega = PluginMusicPreferences.Acquire();
     Check(ReferenceEquals(block, KeybindRegistry.Active), "multiple consumers register exactly one setting without GMP");
-    Check(!block.Default(alice) && PluginMusicPreferences.CanReceiveMusic(bob), "new players hear music by default");
+    Check(block.Sent(alice).Initial == 100f && block.Sent(alice).Id == PluginMusicPreferences.VolumeSettingId && PluginMusicPreferences.CanReceiveMusic(bob), "new players hear music by default");
     Func<Player, bool> runningMusic = PluginMusicPreferences.CanReceiveMusic;
-    block.Receive(alice, true);
+    block.ReceiveVolume(alice, 0f);
     Check(!runningMusic(alice) && runningMusic(bob), "current playback reacts immediately and isolates listeners");
     Func<Player, bool> scopedMusic = player => player == alice && runningMusic(player);
     Check(!scopedMusic(bob) && !scopedMusic(alice), "mute composes with an existing audience restriction");
     PluginMusicPreferences.SetMuted(alice, false);
-    block.Receive(alice, true);
+    Check(PluginMusicPreferences.VolumePercentOf(alice) == 100, "unmuting a player at 0% returns them to full volume");
+    block.ReceiveVolume(alice, 0f);
     Check(runningMusic(alice), "duplicate client response does not undo a console choice");
-    block.Receive(alice, false);
-    block.Receive(alice, true);
+    block.ReceiveVolume(alice, 60f);
+    block.ReceiveVolume(alice, 0f);
     Check(!runningMusic(alice), "explicit menu changes take precedence over console choice");
     reinforcements.Dispose();
     reinforcements.Dispose();
@@ -47,18 +48,24 @@ try
     PlayerEvents.Disconnect(alice);
     var reconnected = new Player("alice@steam");
     Check(!runningMusic(reconnected), "stable user ID restores mute before client settings arrive");
-    block.Receive(reconnected, false);
-    Check(runningMusic(reconnected), "reconnect accepts the client's saved choice");
+    block.ReceiveVolume(reconnected, 80f);
+    Check(runningMusic(reconnected) && PluginMusicPreferences.VolumePercentOf(reconnected) == 80, "reconnect accepts the client's saved choice");
     PluginMusicPreferences.SetMuted(reconnected, true);
     omega.Dispose();
     Check(KeybindRegistry.Active == null, "last consumer releases the setting");
     using (PluginMusicPreferences.Acquire())
-        Check(KeybindRegistry.Active!.Default(reconnected) && !runningMusic(reconnected), "disk persistence survives full service reload");
+    {
+        Check(KeybindRegistry.Active!.Sent(reconnected).Initial == 0f && !runningMusic(reconnected), "a mute saved by the old toggle starts the slider at 0%");
+        KeybindRegistry.Active!.ReceiveVolume(reconnected, 0f);
+        Check(!runningMusic(reconnected), "the client's first report keeps the mute");
+        KeybindRegistry.Active!.ReceiveVolume(reconnected, 40f);
+        Check(runningMusic(reconnected) && KeybindRegistry.Active!.Sent(reconnected).Initial == 40f, "raising the slider ends the mute");
+    }
 
     using (PluginMusicPreferences.Acquire())
     {
         var volumeBlock = KeybindRegistry.Active!;
-        Check(volumeBlock.SliderMin == 0f && volumeBlock.SliderMax == 100f, "volume slider spans 0-100 percent");
+        Check(volumeBlock.Sent(null).Min == 0f && volumeBlock.Sent(null).Max == 100f, "volume slider spans 0-100 percent");
         Check(PluginMusicPreferences.VolumePercentOf(bob) == 100 && PluginMusicPreferences.VolumeOf(bob) == 1f, "players start at full volume");
         int notified = -1;
         Action<Player, int> onChanged = (player, percent) => { if (player == bob) notified = percent; };
@@ -71,7 +78,7 @@ try
         volumeBlock.ReceiveVolume(bob, 250f);
         Check(PluginMusicPreferences.VolumePercentOf(bob) == 100, "out-of-range slider values clamp");
         volumeBlock.ReceiveVolume(bob, 0f);
-        Check(PluginMusicPreferences.VolumeOf(bob) == 0f, "zero percent is a valid silent choice");
+        Check(PluginMusicPreferences.VolumeOf(bob) == 0f && !PluginMusicPreferences.CanReceiveMusic(bob), "zero percent mutes");
         PluginMusicPreferences.SetVolumePercent(bob, 100);
         Check(PluginMusicPreferences.VolumeOf(bob) == 1f && notified == 100, "console reset returns to full volume");
         PluginMusicPreferences.SetVolumePercent(bob, 25);

@@ -101,7 +101,7 @@ public sealed class AbilityStrip : IDisposable
         if (item != null && _keys == null)
         {
             _keys = AbilityKeys.Acquire("AbilityStrip", OnDown, priority: 1,
-                extras: extras => extras.AddEquipmentKey(OnSpare));
+                extras: extras => extras.UseEquipmentKey());
         }
         // Preserve registration order for ties, just like AbilityKeys.
         int index = Sources.FindIndex(source => source._priority < priority);
@@ -281,10 +281,11 @@ public sealed class AbilityStrip : IDisposable
     private static bool OnDown(Player player, AbilityKey key, bool _) =>
         AbilityKeys.SlotIndex(key) >= 0 && Activate(player, AbilityKeys.SettingId(key));
 
-    private static void OnSpare(Player player)
+    /// <summary>The equipment key's press for the held item; true when the item owned the key.</summary>
+    internal static bool OnEquipmentKey(Player player)
     {
         int id = AbilityKeys.BlockSettingId(AbilityStripLayout.SpareLocal);
-        if (!ConsumeStalePress(player, id)) Activate(player, id);
+        return ConsumeStalePress(player, id) || Activate(player, id);
     }
 
     // Recheck the last assignment before priority dispatch. Leave unrelated presses

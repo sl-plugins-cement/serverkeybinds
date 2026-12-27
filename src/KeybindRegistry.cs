@@ -335,8 +335,11 @@ public static class KeybindRegistry
         bool english = string.Equals(Language, "en", StringComparison.OrdinalIgnoreCase);
         return category switch
         {
+            SettingsCategory.Abilities => english ? "Ability keys" : "技能按键",
             SettingsCategory.Gameplay => english ? "Gameplay" : "游戏玩法",
-            SettingsCategory.Display => english ? "Display & Tags" : "显示与标签",
+            SettingsCategory.Communication => english ? "Voice & votes" : "语音与投票",
+            SettingsCategory.Display => english ? "Display" : "显示",
+            SettingsCategory.Sound => english ? "Sound" : "声音",
             SettingsCategory.Announcements => english ? "Announcements" : "公告与提示",
             SettingsCategory.Tools => english ? "Tools & Admin" : "工具与管理",
             _ => english ? "Other" : "其他",
