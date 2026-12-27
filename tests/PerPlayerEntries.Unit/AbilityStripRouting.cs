@@ -23,7 +23,7 @@ internal static class AbilityStripRouting
                 throw new Exception($"Block {id} shared by {blocks[id]} and {field.Name}");
         }
 
-        // Reinforcements' three existing extras must remain usable alongside the shared keys.
+        // Older consumers' three extras must remain usable alongside the shared keys.
         using var role = AbilityKeys.Acquire("role", (_, _, _) => false, extras: x => x
             .Add(3, "boost", KeyCode.None, "", _ => { })
             .AddTextArea(10, "help")
@@ -34,10 +34,10 @@ internal static class AbilityStripRouting
         using var gun = AbilityStrip.RegisterHeldItem("item", new Display(), _ => null, _ => { });
         var ids = KeybindRegistry.Live.Settings.Keys.Select(id => id - Base).ToHashSet();
         if (ids.Contains(RetiredVoice)) throw new Exception("1090012 is retired (saved proximity voice)");
-        if (!ids.SetEquals([0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, Equipment]))
+        if (!ids.SetEquals([1, 2, 3, 4, 5, 6, 7, 9, 10, 11, Equipment]))
             throw new Exception($"Review saved ability settings: unexpected locals {string.Join(", ", ids.Order())}");
 
-        foreach (int id in ids.Except([3, 10, 11]).Append(RetiredVoice))
+        foreach (int id in ids.Except([3, 10, 11]).Append(RetiredVoice).Append(0))
         {
             try { new AbilityKeyExtras("other").Add(id, "other", KeyCode.None, "", _ => { }); }
             catch (ArgumentOutOfRangeException) { continue; }
@@ -97,6 +97,49 @@ internal static class AbilityStripRouting
         item.Track(player);
         foreach (int local in new[] { 4, 5, 6, Equipment }) Press(local);
         if (casts != 4) throw new Exception("Passive item claimed a key");
+    }
+
+    // One key for the jetpack and the item in hand: the air decides.
+    internal static void CheckEquipmentKey()
+    {
+        var player = new Player();
+        bool worn = true, airborne = false, holding = true;
+        int casts = 0, boosts = 0, releases = 0, asked = 0;
+        using var item = AbilityStrip.RegisterHeldItem("item", new Display(),
+            _ => holding ? new HeldAbility(new("item")) : null, _ => casts++);
+        using var fixedKeys = AbilityStrip.Register("fixed", new Display(), (_, layout) => { layout.Reserve(0); layout.Reserve(1); });
+        using (AbilityKeys.Acquire("jetpack", (_, _, _) => false, extras: x => x.UseEquipmentKey(
+            _ => airborne, _ => { asked++; if (worn) boosts++; return worn; }, _ => releases++)))
+        {
+            item.Track(player);
+            void Press()
+            {
+                var binding = KeybindRegistry.Live.Settings[Base + Equipment];
+                binding.Down!(player);
+                binding.Up!(player);
+            }
+
+            Press();
+            if ((casts, boosts, releases) != (1, 0, 0)) throw new Exception("On the ground the held item takes the key");
+            airborne = true;
+            Press();
+            if ((casts, boosts, releases) != (1, 1, 1)) throw new Exception("In the air the jetpack takes the key");
+            airborne = false;
+            holding = false;
+            item.Track(player);
+            Press();
+            if ((casts, boosts, releases) != (1, 2, 2)) throw new Exception("With empty hands the jetpack takes the key");
+            worn = false;
+            Press();
+            if ((casts, boosts, releases) != (1, 2, 2)) throw new Exception("A player without equipment triggered something");
+            airborne = true;
+            asked = 0;
+            Press();
+            if (asked != 1 || releases != 2) throw new Exception("Equipment that declined a press was asked again");
+        }
+
+        if (!KeybindRegistry.Live.Settings.ContainsKey(Base + Equipment)) throw new Exception("The item lost its key with the jetpack's lease");
+        item.Dispose();
     }
 
     internal static void CheckOverlap()
