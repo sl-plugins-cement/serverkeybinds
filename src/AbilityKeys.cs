@@ -181,11 +181,10 @@ public static class AbilityKeys
         if (ReferenceEquals(_equipmentKeyBlock, block)) return;
         _equipmentKeyBlock = block;
         block.Add(AbilityStripLayout.SpareLocal, "装备键", KeyCode.Y,
-            "发动手中或身上特殊装备的能力。穿着喷射背包时，跳跃后在空中按住以推进。", OnEquipmentDown, OnEquipmentUp);
+            "发动手中或身上特殊装备的能力。", OnEquipmentDown, OnEquipmentUp);
     }
 
-    // Worn equipment that needs the key right now (a jetpack in the air) comes first, then the held item,
-    // then worn equipment that only prepares (a jetpack still on the ground).
+    // Urgent worn equipment comes first, then the held item, then other worn equipment.
     private static void OnEquipmentDown(Player player)
     {
         if (player == null) return;
@@ -490,7 +489,7 @@ public sealed class AbilityKeyExtras
     /// <summary>
     /// Uses the shared equipment key for something the player wears. <paramref name="onDown"/> returns whether the
     /// player wears it, and then <paramref name="onUp"/> gets the matching release. An item in hand takes the press
-    /// first unless <paramref name="needsNow"/> holds, such as a jetpack while its wearer is in the air.
+    /// first unless <paramref name="needsNow"/> holds.
     /// </summary>
     public AbilityKeyExtras UseEquipmentKey(Func<Player, bool> needsNow, Func<Player, bool> onDown, Action<Player> onUp)
     {
