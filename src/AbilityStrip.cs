@@ -28,7 +28,14 @@ public readonly struct HeldAbility
     {
         Action = action;
         HasControl = hasControl;
+        UsesModifier = false;
     }
+
+    private HeldAbility(StripAction action, bool hasControl, bool modifier) : this(action, hasControl) => UsesModifier = modifier;
+
+    /// <summary>Activate on standalone modifier release. Stock Left Ctrl also selects a keycard.</summary>
+    public static HeldAbility OnModifierTap(StripAction action) => new HeldAbility(action, true, true);
+    internal bool UsesModifier { get; }
 
     public StripAction Action { get; }
     public bool HasControl { get; }
@@ -55,6 +62,7 @@ public sealed class AbilityStrip : IDisposable
         internal float RenewAt;
         internal bool Failed;
         internal AbilityStrip? Item;
+        internal bool ModifierPending;
         internal AbilityStripLayout? Layout;
     }
 
@@ -179,9 +187,19 @@ public sealed class AbilityStrip : IDisposable
         }
     }
 
-    internal static void ModifierChanged(Player player)
+    internal static void CancelModifierTap(Player player)
     {
-        if (Views.TryGetValue(player, out var view)) Render(player, view);
+        if (Views.TryGetValue(player, out var view)) view.ModifierPending = false;
+    }
+
+    internal static void ModifierChanged(Player player, bool down)
+    {
+        if (!Views.TryGetValue(player, out var view)) return;
+        Render(player, view);
+        if (!view.IsCurrent(player)) return;
+        bool activate = !down && view.ModifierPending;
+        view.ModifierPending = down && view.Layout?.Matches(AbilityKeys.ModifierId) == true;
+        if (activate) Activate(player, AbilityKeys.ModifierId);
     }
 
     private void ReportProviderFailure(Exception ex)
@@ -244,11 +262,12 @@ public sealed class AbilityStrip : IDisposable
         if (held != null)
         {
             if (display == null && held.DisplayReady()) display = held._display;
-            if (action.HasControl) AbilityKeys.ReserveShortcuts(player, layout);
-            layout.AddItem(action.Action, action.HasControl);
+            if (action.HasControl && !action.UsesModifier) AbilityKeys.ReserveShortcuts(player, layout);
+            layout.AddItem(action.Action, action.HasControl, action.UsesModifier);
         }
 
         // Input routing stays valid even if the display backend goes offline.
+        if (view.Item != held || !action.UsesModifier) view.ModifierPending = false;
         view.Layout = layout;
         view.Item = held;
         try

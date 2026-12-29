@@ -1305,6 +1305,8 @@ public static class KeybindRegistry
             return;
         }
 
+        // Synthetic releases during reconciliation or role changes must never cast a held ability.
+        if (Player.Get(hub) is { } player) AbilityStrip.CancelModifierTap(player);
         int[] latchedSettingIds = pressed.ToArray();
         // Match the normal wire-release order: remove the latch before invoking consumers. A release
         // handler may disable/rebuild its block, whose forced cleanup must not redispatch this edge.

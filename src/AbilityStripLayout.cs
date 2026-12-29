@@ -78,15 +78,16 @@ public sealed class AbilityStripLayout
     }
 
     // T drops a gun and Left Ctrl selects a keycard on stock clients. Physical rebinds
-    // are client-only. Keep held actions off slot 3 and never borrow a role's modifier.
+    // are client-only. Only use the modifier when explicitly requested.
     internal int ItemSetting { get; private set; }
     internal bool HasContent => _fixed.Count + _equipment.Count > 0;
 
-    internal void AddItem(StripAction action, bool hasControl)
+    internal void AddItem(StripAction action, bool hasControl, bool modifier = false)
     {
         if (hasControl)
         {
-            ItemSetting = (_occupied & 1) == 0 ? AbilityKeys.FirstSlotId
+            ItemSetting = modifier ? AbilityKeys.ModifierId
+                : (_occupied & 1) == 0 ? AbilityKeys.FirstSlotId
                 : (_occupied & 2) == 0 ? AbilityKeys.FirstSlotId + 1
                 : AbilityKeys.BlockSettingId(SpareLocal);
         }
@@ -141,6 +142,7 @@ public sealed class AbilityStripLayout
 
     private static string Fallback(int id)
     {
+        if (id == AbilityKeys.ModifierId) return "[修饰键]";
         if (id == AbilityKeys.PrimaryUseId) return "[主要使用]";
         if (id == AbilityKeys.SecondaryUseId) return "[次要使用]";
         if (id == AbilityKeys.BlockSettingId(SpareLocal)) return "[装备键]";

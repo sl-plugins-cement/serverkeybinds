@@ -262,8 +262,9 @@ draws the line per player. Neither plugin needs a reference to the other.
   `AbilityKeys.Acquire` lease. The reservation follows the handler's lifetime and adds no setting.
 - Use `AbilityStrip.RegisterHeldItem` for a held item's extra ability. Return null when unequipped or
   `HeldAbility(action, hasControl: false)` for passive ranks. The strip tries skill 1, then skill 2,
-  then the equipment key at local 13. The suggested third key drops the gun and the
-  suggested modifier selects a keycard on stock clients. Neither is allocated to held actions.
+  then the equipment key at local 13. The suggested third key drops the gun.
+  `HeldAbility.OnModifierTap(action)` explicitly binds a standalone modifier release instead.
+  A shared ability or equipment press cancels the tap. Stock Left Ctrl also selects a keycard.
   The server sees setting IDs and button edges, while the client resolves physical keys.
   Fire and aim stay native. A blocked cast or cooldown still consumes the assigned press.
   If the item's assignment changes on press, the strip refreshes and consumes that press before

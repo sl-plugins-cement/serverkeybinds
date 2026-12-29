@@ -189,6 +189,7 @@ public static class AbilityKeys
     private static void OnEquipmentDown(Player player)
     {
         if (player == null) return;
+        AbilityStrip.CancelModifierTap(player);
         OnEquipmentUp(player);
         // A press reaches each consumer at most once, so one that declined it here is not asked again below.
         var asked = new List<Lease>();
@@ -290,6 +291,7 @@ public static class AbilityKeys
     private static void Down(Player player, AbilityKey key)
     {
         if (player == null) return;
+        AbilityStrip.CancelModifierTap(player);
         Owners.Remove((player.PlayerId, key));
         // A newly available contextual handler may outrank the strip. Never give it a
         // press made against the item's old assignment, or a matching release.
@@ -345,17 +347,18 @@ public static class AbilityKeys
 
     private static void OnModifierDown(Player player)
     {
-        if (player != null && ModifierHeld.Add(player.PlayerId)) AbilityStrip.ModifierChanged(player);
+        if (player != null && ModifierHeld.Add(player.PlayerId)) AbilityStrip.ModifierChanged(player, down: true);
     }
 
     private static void OnModifierUp(Player player)
     {
-        if (player != null && ModifierHeld.Remove(player.PlayerId)) AbilityStrip.ModifierChanged(player);
+        if (player != null && ModifierHeld.Remove(player.PlayerId)) AbilityStrip.ModifierChanged(player, down: false);
     }
 
     private static void Forget(Player? player)
     {
         if (player == null) return;
+        AbilityStrip.CancelModifierTap(player);
         ModifierHeld.Remove(player.PlayerId);
         OnEquipmentUp(player);
         foreach (AbilityKey key in (AbilityKey[])Enum.GetValues(typeof(AbilityKey)))

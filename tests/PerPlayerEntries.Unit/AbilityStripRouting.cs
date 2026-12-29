@@ -142,6 +142,40 @@ internal static class AbilityStripRouting
         item.Dispose();
     }
 
+    internal static void CheckModifierTap()
+    {
+        var player = new Player();
+        var display = new Display();
+        int casts = 0, alternates = 0, boosts = 0;
+        using var role = AbilityKeys.Acquire("role", (_, _, modified) =>
+        {
+            if (modified) alternates++;
+            return true;
+        }, extras: x => x.UseEquipmentKey(_ => true, _ => { boosts++; return true; }, _ => { }));
+        using var gun = AbilityStrip.RegisterHeldItem("gun", display,
+            _ => HeldAbility.OnModifierTap(new("gun")), _ => casts++);
+        gun.Track(player);
+        if (!display.Keys.SequenceEqual([7])) throw new Exception("Expected only the modifier on the gun");
+        var keys = KeybindRegistry.Live.Settings;
+        var ctrl = keys[Base + 7];
+        ctrl.Down!(player);
+        if (casts != 0) throw new Exception("Cannot cast before a possible chord");
+        ctrl.Up!(player);
+        if (casts != 1) throw new Exception("Standalone modifier did not cast");
+        foreach (int local in new[] { 4, Equipment })
+        {
+            ctrl.Down!(player);
+            keys[Base + local].Down!(player);
+            keys[Base + local].Up!(player);
+            ctrl.Up!(player);
+        }
+        ctrl.Down!(player);
+        gun.Forget(player);
+        gun.Track(player);
+        ctrl.Up!(player);
+        if ((casts, alternates, boosts) != (1, 1, 1)) throw new Exception("A chord or re-equip leaked a cast");
+    }
+
     internal static void CheckOverlap()
     {
         foreach (bool temporaryFirst in new[] { false, true })

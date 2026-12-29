@@ -9,6 +9,7 @@ internal static class Program
         {
             ("saved_setting_ids_do_not_collide", AbilityStripRouting.CheckSettings),
             ("held_item_respects_owned_shortcuts", AbilityStripRouting.Check),
+            ("standalone_modifier_excludes_chords_and_reequip", AbilityStripRouting.CheckModifierTap),
             ("jetpack_and_held_item_share_the_equipment_key", AbilityStripRouting.CheckEquipmentKey),
             ("temporary_role_restores_underlying_slots", AbilityStripRouting.CheckOverlap),
             ("unloading_inventory_provider_releases_item_key_immediately", AbilityStripRouting.CheckInventoryUnload),
