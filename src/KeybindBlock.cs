@@ -623,6 +623,9 @@ public sealed class KeybindBlock
         public abstract ServerSpecificSettingBase? Build(int absoluteId, Player? player);
 
         public abstract void Invoke(Player player, ServerSpecificSettingBase setting);
+
+        /// <summary>Whether this could be the empty value of a client that never drew the entry.</summary>
+        public virtual bool MayBeUndrawn(ServerSpecificSettingBase setting) => false;
     }
 
     private sealed class DropdownSetting : ValueSetting
@@ -893,6 +896,9 @@ public sealed class KeybindBlock
                 _onChanged(player, Mathf.Clamp(slider.SyncFloatValue, _min, _max));
             }
         }
+
+        public override bool MayBeUndrawn(ServerSpecificSettingBase setting) =>
+            setting is SSSliderSetting { SyncDragging: false, SyncFloatValue: 0f } && _defaultValue != 0f;
     }
 
     private sealed class ButtonSetting : ValueSetting
